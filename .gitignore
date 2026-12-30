@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Local
+.DS_Store
+.env
+.env.*
+
+# Financial data: never commit
+/data/
+*.csv
+*.ofx
+*.qif
+*.pdf
+*.xls
+*.xlsx
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
