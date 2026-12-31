@@ -27,10 +27,19 @@ from app.classify import (
 )
 from app.database import PotwiseError
 from app.planning import PlannedPayment, add_payment, payments, remove_payment
-from app.reports import SalaryBasis, available_months, budget_report, report_currency, salary_basis
+from app.reports import (
+    SalaryBasis,
+    available_months,
+    budget_report,
+    compare_with_usual,
+    report_currency,
+    salary_basis,
+)
 from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
 from app.web.chart import spending_chart
 from app.web.common import Database, go, here, local_path, minor_units, render
+from app.web.findings import finding
+from app.web.pots import pots
 
 router = APIRouter()
 _TRANSFERS = "SELECT out_id FROM transfers UNION SELECT in_id FROM transfers"
@@ -61,6 +70,8 @@ def month_page(
     if month not in months:
         raise HTTPException(404, "There is nothing in that month.")
     place = months.index(month)
+    report, basis = budget_report(connection, [month], one_offs), salary_basis(connection, month)
+    comparison = compare_with_usual(connection, month, one_offs)
     return render(
         request,
         "month.html",
@@ -69,8 +80,11 @@ def month_page(
             "previous": months[place - 1] if place else None,
             "next": months[place + 1] if place + 1 < len(months) else None,
             "one_offs": one_offs,
-            "report": budget_report(connection, [month], one_offs),
-            "basis": salary_basis(connection, month),
+            "report": report,
+            "basis": basis,
+            "pots": pots(report, basis) if basis else [],
+            "comparison": comparison,
+            "finding": finding(comparison, report.currency) if comparison else None,
             "payments": payments(connection, month),
         },
     )

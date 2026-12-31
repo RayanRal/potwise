@@ -9,7 +9,7 @@ from app.reports.budget import BudgetReport, available_months, budget_report
 from app.reports.flows import statement_dates
 
 _MONTHS = 12
-_SLACK = 3
+SLACK = 3
 """Statements rarely have a transaction on the very first and last day of a month."""
 
 
@@ -40,9 +40,9 @@ def yearly_spending(connection: sqlite3.Connection) -> YearlySpending | None:
         return None
     first, last = dates
     months = available_months(connection)
-    if last.day <= monthrange(last.year, last.month)[1] - _SLACK:
+    if last.day <= monthrange(last.year, last.month)[1] - SLACK:
         months = months[:-1]
-    if first.day > _SLACK:
+    if first.day > SLACK:
         months = months[1:]
     months = months[-_MONTHS:]
     return YearlySpending(tuple(months), budget_report(connection, months)) if months else None

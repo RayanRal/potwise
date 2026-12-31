@@ -42,11 +42,25 @@ def test_month_page_shows_room_left_and_the_one_off_switch(browser: TestClient) 
     page = browser.get("/month").text
 
     assert "January 2026" in page
-    assert "£80\n      <small>spent</small>" in page
-    assert "£920 left" in page  # 50% of £2,000, less £80
+    assert "£80 spent" in page
+    assert "£920 <small>left" in page  # 50% of £2,000, less £80
     assert "1 not sorted yet" in page
     assert "1 hidden" in page and "Income tax" not in page
     assert "Income tax" in browser.get("/month?month=2026-01&one_offs=True").text
+
+
+def test_month_page_opens_with_what_changed(browser: TestClient, save: Save) -> None:
+    save(
+        *((f"2026-0{month}-01", "-50.00", "TESCO") for month in range(1, 4)),
+        ("2026-04-10", "-50.00", "TESCO"),
+        ("2026-04-28", "-90.00", "ASOS <b>"),
+    )
+
+    page = browser.get("/month").text
+
+    assert "You spent £90 more than usual, mostly on Shopping." in page
+    assert "£90 to ASOS &lt;b&gt; on 28 April." in page
+    assert "than usual" not in browser.get("/month?month=2026-03").text  # too little to go by
 
 
 @pytest.mark.usefixtures("january")
@@ -67,7 +81,7 @@ def test_upcoming_payment_is_taken_off_until_removed(browser: TestClient) -> Non
 
     assert "£1,120.50" in browser.post("/upcoming", data=payment).text
     page = browser.get("/month").text
-    assert "Boiler" in page and "£200 over" in page  # £920 less £1,120.50
+    assert "Boiler" in page and "£200 <small>over" in page  # £920 less £1,120.50
 
     assert "Boiler" not in browser.post("/upcoming/remove", data={"payment_id": "1"}).text
     assert "£920" in browser.get("/month").text
