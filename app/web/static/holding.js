@@ -5,4 +5,7 @@ const update = () => {
   deposit.hidden = deposit.disabled = kind.value !== "Deposit";
 };
 kind.addEventListener("change", update);
+kind.addEventListener("change", () => {
+  document.querySelector("[name=counts]").value = String(kind.value !== "Pension");
+});
 update();

@@ -1,12 +1,13 @@
 """What every holding was worth on a day, as typed in by the user."""
 
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.database import PotwiseError, atomic
+from app.investments.holdings import CREDIT, CURRENT, holdings
 
 _EARLIEST = date(2000, 1, 1)
 
@@ -21,8 +22,9 @@ class Snapshot:
     rates: Mapping[str, Decimal]
     """What one unit of each foreign currency was worth."""
 
-    def total(self) -> int:
-        return sum(self.values.values())
+    def total(self, counted: Collection[int]) -> int:
+        """The value of these holdings together."""
+        return sum(value for holding, value in self.values.items() if holding in counted)
 
 
 def snapshots(connection: sqlite3.Connection) -> list[Snapshot]:
@@ -63,17 +65,19 @@ def save_snapshot(
     replaces: date | None = None,
 ) -> None:
     """Save the amounts for a day. To correct a snapshot, give its old date as `replaces`."""
-    if not _EARLIEST <= day <= date.today():
-        raise PotwiseError(f"{day} must be between {_EARLIEST} and today")
+    check_day(day)
     if not amounts:
         raise PotwiseError("a snapshot needs at least one amount")
-    if any(amount < 0 for amount in amounts.values()):
-        raise PotwiseError("an amount cannot be negative")
-
-    currencies = dict(connection.execute("SELECT id, currency FROM holdings").fetchall())
-    if amounts.keys() - currencies.keys():
+    held = {item.id: item.holding for item in holdings(connection)}
+    if amounts.keys() - held.keys():
         raise PotwiseError("there is no such holding")
-    needed = {currencies[holding] for holding in amounts} - {base_currency}
+    for holding_id, amount in amounts.items():
+        holding = held[holding_id]
+        if holding.kind == CREDIT and amount > 0:
+            raise PotwiseError(f"{holding.label()}: enter what you owe with a minus, like -250")
+        if holding.kind not in (CREDIT, CURRENT) and amount < 0:
+            raise PotwiseError(f"{holding.label()}: the amount cannot be negative")
+    needed = {held[holding_id].currency for holding_id in amounts} - {base_currency}
     for currency in sorted(needed):
         if rates.get(currency, Decimal(0)) <= 0:
             raise PotwiseError(f"{currency} needs an exchange rate above zero")
@@ -94,6 +98,11 @@ def save_snapshot(
             "INSERT INTO snapshot_amounts (snapshot_id, holding_id, amount_minor) VALUES (?, ?, ?)",
             [(snapshot_id, holding, amount) for holding, amount in amounts.items()],
         )
+
+
+def check_day(day: date) -> None:
+    if not _EARLIEST <= day <= date.today():
+        raise PotwiseError(f"{day} must be between {_EARLIEST} and today")
 
 
 def delete_snapshot(connection: sqlite3.Connection, day: date) -> None:

@@ -16,6 +16,8 @@
     <label>Start date <input name="starts" type="date" value="{{ holding.starts or "" if holding else "" }}"></label>
     <label>End date <input name="ends" type="date" value="{{ holding.ends or "" if holding else "" }}"></label>
   </fieldset>
+  <label>Note <input name="note" value="{{ holding.note if holding else "" }}" placeholder="Optional"></label>
+  <label>Count in total <select name="counts"><option value="true">Yes</option><option value="false" {% if holding and not holding.counts %}selected{% endif %}>No</option></select></label>
   <button>Save</button>
 </form>
 {% if saved and not is_used %}

@@ -47,3 +47,25 @@
 </figure>
 <script src="/static/chart.js" defer></script>
 {% endmacro %}
+
+{% macro line_chart(chart, caption, currency) %}
+<figure>
+  <figcaption>{{ caption }}</figcaption>
+  <div class="scroll"><svg viewBox="0 0 880 260" role="img" aria-label="{{ caption }}, from {{ chart.points[0].amount | money(currency) }} on {{ chart.points[0].day }} to {{ chart.points[-1].amount | money(currency) }} on {{ chart.points[-1].day }}">
+    {% for point in chart.points %}
+    <g class="column" tabindex="0" data-title="{{ point.day }}" data-lines="{{ point.amount | money(currency) }}">
+      <rect class="hit" x="{{ point.left }}" y="0" width="{{ point.width }}" height="232"/>
+      <circle class="dot" cx="{{ point.x }}" cy="{{ point.y }}" r="5"/>
+    </g>
+    {% endfor %}
+    {% for tick in chart.ticks %}
+    <line class="grid" x1="76" x2="880" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+    <text class="axis" x="68" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.amount | money(currency) }}</text>
+    {% endfor %}
+    {% for x, label in chart.months %}<text class="axis" x="{{ x }}" y="252" text-anchor="middle">{{ label }}</text>{% endfor %}
+    <path class="line" d="{{ chart.path }}"/>
+  </svg></div>
+  <div class="tooltip" hidden></div>
+</figure>
+<script src="/static/chart.js" defer></script>
+{% endmacro %}

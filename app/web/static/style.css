@@ -32,10 +32,11 @@ h2 { margin: 32px 0 4px; font-size: 18px; }
 .space { flex: 1; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
 .notice { padding: 10px 14px; border-radius: 8px; background: var(--raised); }
-.button, button, input, select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; text-decoration: none; }
+.button, button, input, select, textarea { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; text-decoration: none; }
 button { background: var(--accent); border-color: var(--accent); color: var(--surface); cursor: pointer; }
 button.quiet { background: none; border-color: var(--line); color: var(--text); }
 input[type="checkbox"], input[type="radio"] { padding: 0; }
+textarea { width: 100%; max-width: 420px; }
 input.short { width: 72px; }
 input.amount { width: 130px; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
@@ -79,7 +80,10 @@ figcaption { display: flex; flex-wrap: wrap; gap: 4px 24px; font-weight: 600; }
 figure svg { display: block; width: 100%; min-width: 560px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-weight: 400; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
-.grid { stroke: var(--line); }
+.grid { stroke: var(--line); pointer-events: none; }
+.line { fill: none; stroke: var(--s0); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.dot { fill: var(--s0); opacity: 0; pointer-events: none; }
+.column:hover .dot, .column:focus .dot { opacity: 1; }
 .axis { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .hit { fill: transparent; }
 .column:hover .hit, .column:focus .hit { fill: var(--raised); }

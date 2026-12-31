@@ -1,7 +1,8 @@
-"""Positions for stacked column charts, drawn by the template as SVG."""
+"""Positions for the charts, which the templates draw as SVG."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from app.reports import BudgetReport
 from app.web.common import month_name
@@ -40,6 +41,69 @@ class Chart:
     """Colour number and name of each series that is ever drawn."""
     columns: tuple[Column, ...]
     ticks: tuple[Tick, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LinePoint:
+    day: date
+    amount: int
+    x: float
+    y: float
+    left: float
+    """Where the area that reacts to the pointer starts; it ends after `width`."""
+    width: float
+
+
+@dataclass(frozen=True, slots=True)
+class LineChart:
+    path: str
+    points: tuple[LinePoint, ...]
+    ticks: tuple[Tick, ...]
+    months: tuple[tuple[float, str], ...]
+    """Labels along the bottom and where they go."""
+
+
+def line_chart(values: Sequence[tuple[date, int]]) -> LineChart | None:
+    """A line through (day, amount) in date order, with real gaps between the days."""
+    if len(values) < 2:
+        return None
+    first, last = values[0][0], values[-1][0]
+    amounts = [amount for _, amount in values]
+    step = _step(max(max(amounts), 0) - min(min(amounts), 0))
+    low = step * (min(min(amounts), 0) // step)
+    high = max(step * -(-max(amounts) // step), low + step)
+    left, right, floor = LEFT + 8, WIDTH - 24, HEIGHT - BOTTOM
+
+    def across(day: date) -> float:
+        return left + (day - first).days / (last - first).days * (right - left)
+
+    def up(amount: int) -> float:
+        return floor - (amount - low) / (high - low) * (floor - TOP)
+
+    places = [(across(day), up(amount)) for day, amount in values]
+    edges = [
+        float(LEFT),
+        *((a[0] + b[0]) / 2 for a, b in zip(places, places[1:], strict=False)),
+        float(WIDTH),
+    ]
+    points = tuple(
+        LinePoint(day, amount, x, y, edges[index], edges[index + 1] - edges[index])
+        for index, ((day, amount), (x, y)) in enumerate(zip(values, places, strict=True))
+    )
+    return LineChart(
+        "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in places),
+        points,
+        tuple(Tick(up(value), value) for value in range(low, high + 1, step)),
+        tuple((across(day), day.strftime("%b %Y")) for day in _month_starts(first, last)),
+    )
+
+
+def _month_starts(first: date, last: date) -> list[date]:
+    """At most eight evenly spaced months, on whole years when the span is long."""
+    start, end = first.year * 12 + first.month - 1, last.year * 12 + last.month - 1
+    start += first.day > 1
+    gap = next((gap for gap in (1, 3, 6, 12, 24, 60) if (end - start) // gap < 8), 120)
+    return [date(n // 12, n % 12 + 1, 1) for n in range(-(-start // gap) * gap, end + 1, gap)]
 
 
 def spending_chart(months: Sequence[str], reports: Sequence[BudgetReport]) -> Chart | None:

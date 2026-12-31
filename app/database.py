@@ -131,6 +131,32 @@ CREATE TABLE snapshot_amounts (
 );
 """
 
+# Credit cards need amounts below zero, which means making that table again.
+_TOTALS_TABLES = """
+ALTER TABLE holdings ADD COLUMN note TEXT NOT NULL DEFAULT '';
+ALTER TABLE holdings ADD COLUMN counts INTEGER NOT NULL DEFAULT 1;
+UPDATE holdings SET counts = 0 WHERE kind = 'Pension';
+CREATE TABLE new_snapshot_amounts (
+    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id),
+    holding_id INTEGER NOT NULL REFERENCES holdings(id),
+    amount_minor INTEGER NOT NULL,
+    PRIMARY KEY (snapshot_id, holding_id)
+);
+INSERT INTO new_snapshot_amounts SELECT snapshot_id, holding_id, amount_minor FROM snapshot_amounts;
+DROP TABLE snapshot_amounts;
+ALTER TABLE new_snapshot_amounts RENAME TO snapshot_amounts;
+CREATE TABLE earlier_totals (
+    date TEXT PRIMARY KEY,
+    total_minor INTEGER NOT NULL
+);
+CREATE TABLE yearly_goal (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    percent TEXT NOT NULL,
+    minimum_minor INTEGER
+);
+INSERT INTO yearly_goal VALUES (1, '4', NULL);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
     _LEDGER_TABLES,
@@ -138,6 +164,7 @@ _MIGRATIONS = (
     _PLANNING_TABLES,
     _PERIOD_TABLES,
     _INVESTMENT_TABLES,
+    _TOTALS_TABLES,
 )
 
 

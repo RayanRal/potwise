@@ -1,5 +1,6 @@
 """The investments pages: holdings, dated snapshots and how they progress."""
 
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
@@ -10,44 +11,92 @@ from fastapi.responses import Response
 from app.database import PotwiseError
 from app.investments import (
     KINDS,
+    PENSION,
     RISKS,
     Holding,
     SavedHolding,
     Snapshot,
+    YearlyGoal,
+    add_earlier_totals,
     add_holding,
     change_holding,
+    delete_earlier_total,
     delete_holding,
     delete_snapshot,
+    earlier_totals,
     holdings,
+    progress,
     save_snapshot,
+    set_yearly_goal,
     snapshots,
+    yearly_goal,
 )
 from app.reports import report_currency
-from app.web.chart import Chart, stacked_chart
+from app.web.chart import line_chart
 from app.web.common import Database, go, minor_units, render
 
 router = APIRouter(prefix="/investments")
 
-_MOST_COLUMNS = 18
-
 
 @router.get("")
-def overview_page(request: Request, connection: Database) -> Response:
+def overview_page(request: Request, connection: Database, everything: bool = False) -> Response:
     held = holdings(connection)
     saved = snapshots(connection)
-    latest = saved[0] if saved else None
+    earlier = earlier_totals(connection)
+    counted = [item for item in held if everything or item.holding.counts]
+    points = progress(held, saved, earlier, everything)
+    # The splits describe the latest total, so an earlier total typed in later has none.
+    latest = saved[0] if saved and points and saved[0].date == points[-1].date else None
     return render(
         request,
         "investments.html",
         {
             "holdings": held,
             "snapshots": saved,
+            "counted": {item.id for item in counted},
+            "left_out": sum(not item.holding.counts for item in held),
+            "everything": everything,
+            "has_earlier": bool(earlier),
+            "points": points,
+            "goal": yearly_goal(connection),
             "currency": report_currency(connection),
             "today": date.today(),
-            "chart": _progress_chart(held, saved),
-            "risks": _by_risk(held, latest) if latest else {},
+            "chart": line_chart([(point.date, point.total) for point in points]),
+            "splits": {
+                "By type": _split(counted, latest, KINDS, lambda holding: holding.kind),
+                "By risk": _split(counted, latest, RISKS, lambda holding: holding.risk),
+            },
         },
     )
+
+
+@router.post("/yearly")
+def save_yearly(
+    connection: Database,
+    percent: Annotated[str, Form()],
+    minimum: Annotated[str, Form()] = "",
+) -> Response:
+    goal = YearlyGoal(_number(percent), minor_units(minimum) if minimum.strip() else None)
+    set_yearly_goal(connection, goal)
+    return go("/investments")
+
+
+@router.get("/earlier")
+def earlier_page(request: Request, connection: Database) -> Response:
+    context = {"totals": earlier_totals(connection), "currency": report_currency(connection)}
+    return render(request, "earlier.html", context)
+
+
+@router.post("/earlier")
+def save_earlier(connection: Database, text: Annotated[str, Form()]) -> Response:
+    add_earlier_totals(connection, text)
+    return go("/investments/earlier")
+
+
+@router.post("/earlier/delete")
+def remove_earlier(connection: Database, day: Annotated[date, Form()]) -> Response:
+    delete_earlier_total(connection, day)
+    return go("/investments/earlier")
 
 
 @router.get("/holding")
@@ -80,6 +129,8 @@ def save_holding(
     aer: Annotated[str, Form()] = "",
     starts: Annotated[str, Form()] = "",
     ends: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+    counts: Annotated[bool | None, Form()] = None,
 ) -> Response:
     holding = Holding(
         company=company,
@@ -90,6 +141,8 @@ def save_holding(
         aer=_number(aer.replace("%", "")) if aer.strip() else None,
         starts=_day(starts) if starts else None,
         ends=_day(ends) if ends else None,
+        note=note,
+        counts=kind != PENSION if counts is None else counts,
     )
     if id is None:
         add_holding(connection, holding)
@@ -160,23 +213,18 @@ def remove_snapshot(connection: Database, day: Annotated[date, Form()]) -> Respo
     return go("/investments")
 
 
-def _progress_chart(held: list[SavedHolding], saved: list[Snapshot]) -> Chart | None:
-    shown = saved[:_MOST_COLUMNS][::-1]
-    stacks = []
-    for snapshot in shown:
-        totals = dict.fromkeys(KINDS, 0)
-        for item in held:
-            totals[item.holding.kind] += snapshot.values.get(item.id, 0)
-        stacks.append(list(totals.items()))
-    names = [(item.date.isoformat(), item.date.strftime("%b %y")) for item in shown]
-    return stacked_chart(names, stacks)
-
-
-def _by_risk(held: list[SavedHolding], snapshot: Snapshot) -> dict[str, int]:
-    totals = dict.fromkeys((*RISKS, "Not set"), 0)
-    for item in held:
-        totals[item.holding.risk or "Not set"] += snapshot.values.get(item.id, 0)
-    return {risk: amount for risk, amount in totals.items() if amount}
+def _split(
+    held: list[SavedHolding],
+    snapshot: Snapshot | None,
+    names: Sequence[str],
+    group: Callable[[Holding], str | None],
+) -> dict[str, int]:
+    """Values added up by group, in the order of the names; ungrouped holdings are skipped."""
+    totals: dict[str, int] = {}
+    for item in held if snapshot else []:
+        if snapshot and item.id in snapshot.values and (name := group(item.holding)):
+            totals[name] = totals.get(name, 0) + snapshot.values[item.id]
+    return {name: totals[name] for name in names if name in totals}
 
 
 def _number(text: str) -> Decimal:

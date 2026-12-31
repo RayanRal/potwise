@@ -2,16 +2,21 @@ import sqlite3
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
-from app.database import PotwiseError
+from app.database import _MIGRATIONS, PotwiseError, open_database
 from app.investments import (
     Holding,
+    Point,
+    add_earlier_totals,
     add_holding,
     change_holding,
     delete_holding,
+    earlier_totals,
     holdings,
+    progress,
     save_snapshot,
     snapshots,
 )
@@ -38,8 +43,9 @@ def test_a_snapshot_keeps_its_own_exchange_rate(database: sqlite3.Connection) ->
 
     newest, oldest = snapshots(database)
 
-    assert (newest.date, newest.values, newest.total()) == (later, {2: 8001}, 8001)
+    assert (newest.date, newest.values) == (later, {2: 8001})
     assert oldest.values == {1: 100000, 2: 7501}
+    assert (oldest.total({1, 2}), oldest.total({1})) == (107501, 100000)
 
 
 @pytest.mark.usefixtures("held")
@@ -73,7 +79,7 @@ def test_an_existing_snapshot_is_never_overwritten_by_accident(
     with pytest.raises(PotwiseError, match="already"):
         save_snapshot(database, DAY, {1: 300}, {}, "GBP", replaces=other)
 
-    assert [item.total() for item in snapshots(database)] == [200, 100]
+    assert [item.total({1}) for item in snapshots(database)] == [200, 100]
 
 
 @pytest.mark.usefixtures("held")
@@ -105,3 +111,62 @@ def test_history_is_protected(database: sqlite3.Connection) -> None:
 def test_bad_holdings_are_refused(database: sqlite3.Connection, holding: Holding) -> None:
     with pytest.raises(PotwiseError):
         add_holding(database, holding)
+
+
+def test_only_debts_and_overdrafts_can_be_negative(database: sqlite3.Connection) -> None:
+    add_holding(database, Holding("Amex", "Credit", "GBP"))
+    add_holding(database, Holding("HSBC", "Current", "GBP"))
+    add_holding(database, STOCK)
+    save_snapshot(database, DAY, {1: -250000, 2: -100}, {}, "GBP")
+    assert snapshots(database)[0].total({1, 2}) == -250100
+
+    for amounts in ({1: 250000}, {3: -1}):
+        with pytest.raises(PotwiseError):
+            save_snapshot(database, date(2026, 2, 1), amounts, {"USD": Decimal(1)}, "GBP")
+
+
+def test_progress_joins_earlier_totals_with_snapshots(database: sqlite3.Connection) -> None:
+    add_holding(database, DEPOSIT)
+    add_holding(database, Holding("Work", "Pension", "GBP", counts=False))
+    save_snapshot(database, DAY, {1: 100, 2: 50}, {}, "GBP")
+    text = "Date\tTotal\n01/12/2025\t£1,234\n31/01/2026\t£9\n"
+    assert add_earlier_totals(database, text) == 2
+    add_earlier_totals(database, "2025-12-01 1,235.50")  # corrects the first
+
+    held, saved, earlier = holdings(database), snapshots(database), earlier_totals(database)
+
+    december = Point(date(2025, 12, 1), 123550)
+    assert progress(held, saved, earlier) == [december, Point(DAY, 100)]
+    assert progress(held, saved, earlier, include_all=True) == [Point(DAY, 150)]
+
+
+@pytest.mark.parametrize(
+    "bad", ["", "soon £5", "13/13/2025 £5", "01/12/2025", "01/12/2099 £5", "01/11/2025 £6"]
+)
+def test_earlier_totals_are_added_all_or_none(database: sqlite3.Connection, bad: str) -> None:
+    text = f"01/11/2025\t£5\n{bad}" if bad else ""
+    with pytest.raises(PotwiseError):
+        add_earlier_totals(database, text)
+    assert earlier_totals(database) == []
+
+
+def test_snapshots_saved_by_the_first_version_survive_the_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "old.db"
+    with monkeypatch.context() as patch:
+        patch.setattr("app.database._MIGRATIONS", _MIGRATIONS[:5])
+        old = open_database(path)
+        old.executescript(
+            "INSERT INTO holdings (company, kind, currency, name) "
+            "VALUES ('A', 'Shares', 'GBP', '');"
+            "INSERT INTO snapshots VALUES (1, '2026-01-31');"
+            "INSERT INTO snapshot_amounts VALUES (1, 1, 500);"
+        )
+        old.close()
+
+    upgraded = open_database(path)
+
+    assert [item.holding for item in holdings(upgraded)] == [Holding("A", "Shares", "GBP")]
+    assert snapshots(upgraded)[0].amounts == {1: 500}
+    upgraded.close()

@@ -35,6 +35,34 @@ def test_snapshots_show_progress_in_one_currency(browser: TestClient) -> None:
 
 
 @pytest.mark.usefixtures("held")
+def test_pensions_are_left_out_until_everything_is_included(browser: TestClient) -> None:
+    pension = {"company": "Workplace", "kind": "Pension", "currency": "GBP"}
+    browser.post("/investments/holding", data=pension)
+    amounts = {"day": str(TODAY), "amount_1": "1000", "amount_3": "500"}
+
+    page = browser.post("/investments/snapshot", data=amounts).text
+
+    assert '<p class="figure">£1,000</p>' in page and "£1,500" not in page
+    assert "not in total" in page and "1 left out" in page
+    assert '<p class="figure">£1,500</p>' in browser.get("/investments?everything=True").text
+    browser.post("/investments/holding", data=pension | {"id": "3", "counts": "true"})
+    assert '<p class="figure">£1,500</p>' in browser.get("/investments").text
+
+
+def test_earlier_totals_and_the_yearly_share_work_without_holdings(browser: TestClient) -> None:
+    browser.post("/investments/earlier", data={"text": "01/04/2023\t£1,000\n01/05/2024\t£1,500"})
+    browser.post("/investments/yearly", data={"percent": "4", "minimum": "120"})
+
+    page = browser.get("/investments").text
+
+    assert "+£500" in page and page.count('class="column"') == 2 and "Jan 2024" in page
+    assert "£60" in page and "50% of your yearly minimum of £120" in page
+    browser.post("/investments/earlier/delete", data={"day": "2023-04-01"})
+    assert "£1,000</td>" not in browser.get("/investments/earlier").text
+    assert browser.post("/investments/yearly", data={"percent": "0"}).status_code == 400
+
+
+@pytest.mark.usefixtures("held")
 def test_a_snapshot_can_be_corrected_moved_and_deleted(browser: TestClient) -> None:
     browser.post("/investments/snapshot", data={"day": str(TODAY), "amount_1": "1000"})
     assert 'value="1000.00"' in browser.get(f"/investments/snapshot?day={TODAY}").text

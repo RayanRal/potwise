@@ -9,7 +9,10 @@ from decimal import Decimal
 from app.database import PotwiseError, atomic
 
 DEPOSIT = "Deposit"
-KINDS = (DEPOSIT, "Shares", "Bonds", "Cash", "Other")
+PENSION = "Pension"
+CREDIT = "Credit"
+CURRENT = "Current"
+KINDS = (CURRENT, CREDIT, DEPOSIT, "Shares", "Bonds", "Cash", "Crypto", PENSION, "Other")
 RISKS = ("Low", "Medium", "High")
 
 
@@ -25,6 +28,9 @@ class Holding:
     """Yearly interest in percent. Like the dates, only for deposits."""
     starts: date | None = None
     ends: date | None = None
+    note: str = ""
+    counts: bool = True
+    """Whether it is part of the total. Pensions usually are not."""
 
     def label(self) -> str:
         return f"{self.company} · {self.name}" if self.name else self.company
@@ -37,7 +43,7 @@ class SavedHolding:
 
 
 def holdings(connection: sqlite3.Connection) -> list[SavedHolding]:
-    rows = connection.execute("SELECT * FROM holdings ORDER BY company COLLATE NOCASE, id")
+    rows = connection.execute("SELECT * FROM holdings ORDER BY id")
     return [
         SavedHolding(
             row["id"],
@@ -50,6 +56,8 @@ def holdings(connection: sqlite3.Connection) -> list[SavedHolding]:
                 aer=Decimal(row["aer"]) if row["aer"] else None,
                 starts=date.fromisoformat(row["starts"]) if row["starts"] else None,
                 ends=date.fromisoformat(row["ends"]) if row["ends"] else None,
+                note=row["note"],
+                counts=bool(row["counts"]),
             ),
         )
         for row in rows
@@ -58,8 +66,9 @@ def holdings(connection: sqlite3.Connection) -> list[SavedHolding]:
 
 def add_holding(connection: sqlite3.Connection, holding: Holding) -> None:
     connection.execute(
-        "INSERT INTO holdings (company, kind, currency, risk, name, aer, starts, ends) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO holdings "
+        "(company, kind, currency, risk, name, aer, starts, ends, note, counts) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         _values(_checked(holding)),
     )
 
@@ -79,7 +88,7 @@ def change_holding(connection: sqlite3.Connection, holding_id: int, holding: Hol
             )
         connection.execute(
             "UPDATE holdings SET company = ?, kind = ?, currency = ?, risk = ?, name = ?, "
-            "aer = ?, starts = ?, ends = ? WHERE id = ?",
+            "aer = ?, starts = ?, ends = ?, note = ?, counts = ? WHERE id = ?",
             (*_values(holding), holding_id),
         )
 
@@ -106,6 +115,7 @@ def _checked(holding: Holding) -> Holding:
         holding,
         company=" ".join(holding.company.split()),
         name=" ".join(holding.name.split()),
+        note=" ".join(holding.note.split()),
         currency=holding.currency.strip().upper(),
     )
     if not holding.company:
@@ -125,7 +135,7 @@ def _checked(holding: Holding) -> Holding:
     return holding
 
 
-def _values(holding: Holding) -> tuple[str | None, ...]:
+def _values(holding: Holding) -> tuple[str | int | None, ...]:
     return (
         holding.company,
         holding.kind,
@@ -135,4 +145,6 @@ def _values(holding: Holding) -> tuple[str | None, ...]:
         None if holding.aer is None else str(holding.aer),
         holding.starts.isoformat() if holding.starts else None,
         holding.ends.isoformat() if holding.ends else None,
+        holding.note,
+        int(holding.counts),
     )
