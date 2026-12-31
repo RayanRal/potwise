@@ -25,5 +25,23 @@
   <button class="quiet">Undo my choice and use the rules</button>
 </form>
 {% endif %}
+{% if row.can_spread %}
+<h2>Months it covers</h2>
+<p class="muted">Counts an equal part in each month instead of all of it on {{ row.date }}, even when one-offs are hidden. For a UK tax year, use April to March.</p>
+<form class="toolbar" method="post" action="/period">
+  <input type="hidden" name="transaction_id" value="{{ row.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label>First <input name="first_month" type="month" placeholder="2026-04" value="{{ row.first_month or "" }}" required></label>
+  <label>Last <input name="last_month" type="month" placeholder="2027-03" value="{{ row.last_month or "" }}" required></label>
+  <button>Save</button>
+</form>
+{% if row.first_month %}
+<form method="post" action="/period">
+  <input type="hidden" name="transaction_id" value="{{ row.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button class="quiet">Count it all on {{ row.date }} again</button>
+</form>
+{% endif %}
+{% endif %}
 {% endif %}
 {% endblock %}

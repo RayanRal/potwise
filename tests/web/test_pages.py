@@ -88,6 +88,27 @@ def test_upcoming_payment_needs_a_real_amount(browser: TestClient, amount: str) 
 
 
 @pytest.mark.usefixtures("january")
+def test_tax_is_spread_from_its_own_page_and_can_be_put_back(browser: TestClient) -> None:
+    assert "Months it covers" in browser.get("/transactions/4").text
+    assert "Months it covers" not in browser.get("/transactions/1").text  # groceries
+    assert "Months it covers" not in browser.get("/transactions/5").text  # salary
+    period = {"transaction_id": "4", "first_month": "2025-11", "last_month": "2026-01"}
+
+    browser.post("/period", data=period)
+
+    page = browser.get("/").text
+    assert "−£300" in page and "spread over 3 months" in page
+    assert "£1,700" in page and "hidden" not in page  # £2,000 less a third of £900
+    assert "covers Nov 2025 to Jan 2026" in browser.get("/transactions").text
+    assert "HMRC" in browser.get("/transactions?month=2025-12&category=Income+tax").text
+    assert "HMRC" not in browser.get("/transactions?month=2025-12").text
+
+    browser.post("/period", data={"transaction_id": "4"})
+    assert "1 hidden" in browser.get("/").text
+    assert browser.post("/period", data=period | {"last_month": "soon"}).status_code == 400
+
+
+@pytest.mark.usefixtures("january")
 def test_year_page_draws_the_chart(browser: TestClient) -> None:
     page = browser.get("/year").text
 

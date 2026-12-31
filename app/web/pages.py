@@ -29,6 +29,7 @@ from app.database import PotwiseError, open_database
 from app.importers.base import StatementError, parse_amount
 from app.planning import PlannedPayment, add_payment, payments, remove_payment
 from app.reports import available_months, budget_report, report_currency, salary_basis
+from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
 from app.web.chart import spending_chart
 
 router = APIRouter()
@@ -146,11 +147,14 @@ def transactions_page(
 ) -> Response:
     rows = connection.execute(
         "SELECT t.*, a.name AS account, a.currency, c.name AS category, k.one_off, "  # noqa: S608
-        f"t.id IN ({_TRANSFERS}) AS is_transfer "
+        f"t.id IN ({_TRANSFERS}) AS is_transfer, v.first_month, v.last_month "
         "FROM transactions t JOIN accounts a ON a.id = t.account_id "
         "LEFT JOIN classifications k ON k.transaction_id = t.id "
         "LEFT JOIN categories c ON c.id = k.category_id "
-        "WHERE (:month = '' OR substr(t.date, 1, 7) = :month) "
+        f"LEFT JOIN covered_periods v ON v.transaction_id = t.id AND t.id IN ({SPREAD_IDS}) "
+        # A category's list for a month also has what is only partly counted in that month.
+        "WHERE (:month = '' OR substr(t.date, 1, 7) = :month "
+        "OR (:category != '' AND :month BETWEEN v.first_month AND v.last_month)) "
         f"AND (:category = '' OR (c.name = :category AND t.id NOT IN ({_TRANSFERS}))) "
         "AND (:text = '' OR instr(lower(t.description || ' ' || t.details), lower(:text))) "
         "ORDER BY t.date DESC, t.id",
@@ -178,10 +182,13 @@ def transaction_page(
     row = connection.execute(
         "SELECT t.*, a.name AS account, a.currency, c.name AS category, k.one_off, "  # noqa: S608
         "k.transaction_id IS NOT NULL AND k.rule_id IS NULL AS chosen, r.pattern AS rule, "
-        f"t.id IN ({_TRANSFERS}) AS is_transfer "
+        f"t.id IN ({_TRANSFERS}) AS is_transfer, coalesce({CAN_SPREAD}, 0) AS can_spread, "
+        "v.first_month, v.last_month "
         "FROM transactions t JOIN accounts a ON a.id = t.account_id "
         "LEFT JOIN classifications k ON k.transaction_id = t.id "
-        "LEFT JOIN categories c ON c.id = k.category_id LEFT JOIN rules r ON r.id = k.rule_id "
+        "LEFT JOIN categories c ON c.id = k.category_id LEFT JOIN buckets b ON b.id = c.bucket_id "
+        "LEFT JOIN rules r ON r.id = k.rule_id "
+        "LEFT JOIN covered_periods v ON v.transaction_id = t.id "
         "WHERE t.id = ?",
         (transaction_id,),
     ).fetchone()
@@ -197,6 +204,21 @@ def transaction_page(
             "back": _local(back),
         },
     )
+
+
+@router.post("/period")
+def save_period(
+    connection: Database,
+    transaction_id: Annotated[int, Form()],
+    first_month: Annotated[str, Form()] = "",
+    last_month: Annotated[str, Form()] = "",
+    back: Annotated[str, Form()] = "/transactions",
+) -> Response:
+    if first_month or last_month:
+        set_period(connection, transaction_id, first_month.strip(), last_month.strip())
+    else:
+        clear_period(connection, transaction_id)
+    return _go(back)
 
 
 @router.get("/review")

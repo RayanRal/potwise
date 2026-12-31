@@ -2,11 +2,14 @@
 
 Amounts are in minor units (pence) and positive in the bucket's own direction: money spent,
 money saved or money earned. Transfers between the user's own accounts are never counted.
+Tax with a period counts in the months it covers, not on the day it was paid.
 """
 
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+from app.taxes import SPREAD_IDS, SpreadTransaction, spread_transactions
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +41,8 @@ class BudgetReport:
     """Money in minus money out, for transactions without a category yet."""
     other_currencies: tuple[str, ...]
     """Accounts in these currencies are not included."""
+    spread: tuple[SpreadTransaction, ...]
+    """Transactions counted here because of the period they cover."""
 
     def spent(self) -> int:
         return sum(bucket.amount for bucket in self.buckets if bucket.kind == "spending")
@@ -92,6 +97,7 @@ def budget_report(
         "LEFT JOIN classifications k ON k.transaction_id = t.id "
         f"WHERE a.currency = ? AND substr(t.date, 1, 7) IN ({marks}) "
         "AND t.id NOT IN (SELECT out_id FROM transfers UNION SELECT in_id FROM transfers) "
+        f"AND t.id NOT IN ({SPREAD_IDS}) "
         "GROUP BY k.category_id, coalesce(k.one_off, 0)",
         (currency, *months),
     ).fetchall()
@@ -102,6 +108,10 @@ def budget_report(
         for row in rows:
             if row["one_off"]:
                 amounts[row["category_id"]] = amounts.get(row["category_id"], 0) + row["amount"]
+
+    spread = spread_transactions(connection, months, currency)
+    for item in spread:
+        amounts[item.category_id] = amounts.get(item.category_id, 0) + item.share(months)
 
     planned = dict(
         connection.execute(
@@ -144,6 +154,7 @@ def budget_report(
         unsorted_count=sum(row["count"] for row in rows if row["category_id"] is None),
         unsorted_amount=amounts.get(None, 0),
         other_currencies=others,
+        spread=tuple(spread),
     )
 
 

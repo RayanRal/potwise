@@ -18,7 +18,7 @@
     <td class="date">{{ row.date }}</td>
     <td><a href="/transactions/{{ row.id }}?{{ query(back=here) }}">{{ row.description or "No description" }}</a></td>
     <td>{{ row.account }}</td>
-    <td>{% if row.is_transfer %}<span class="muted">Own transfer</span>{% elif row.category %}{{ row.category }}{% if row.one_off %} <span class="tag">one-off</span>{% endif %}{% else %}<span class="muted">Not sorted</span>{% endif %}</td>
+    <td>{% if row.is_transfer %}<span class="muted">Own transfer</span>{% elif row.category %}{{ row.category }}{% if row.one_off %} <span class="tag">one-off</span>{% endif %}{% if row.first_month %} <span class="tag">covers {{ row.first_month | month("%b %Y") }} to {{ row.last_month | month("%b %Y") }}</span>{% endif %}{% else %}<span class="muted">Not sorted</span>{% endif %}</td>
     <td class="number">{{ row.amount_minor | money(row.currency, True) }}</td>
   </tr>
   {% endfor %}

@@ -92,8 +92,17 @@ CREATE TABLE planned_payments (
 );
 """
 
+# Months are written "2026-04", and both ends are included.
+_PERIOD_TABLES = """
+CREATE TABLE covered_periods (
+    transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
+    first_month TEXT NOT NULL,
+    last_month TEXT NOT NULL CHECK (last_month >= first_month)
+);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
-_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES, _PLANNING_TABLES)
+_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES, _PLANNING_TABLES, _PERIOD_TABLES)
 
 
 class PotwiseError(ValueError):

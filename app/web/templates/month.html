@@ -54,4 +54,7 @@
   </tbody>
   {% endfor %}
 </table>
+{% for item in report.spread %}
+<p class="muted">{{ item.category }} includes {{ item.share([month]) | money(report.currency) }} of <a href="/transactions/{{ item.id }}?{{ query(back="/?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.description or "a payment" }}</a>: {{ item.amount | money(report.currency) }} on {{ item.date }}, spread over {{ item.month_count() }} month{{ "s" if item.month_count() > 1 }}.</p>
+{% endfor %}
 {% endblock %}
