@@ -1,0 +1,9 @@
+<label for="category-{{ key }}">Category</label>
+{{ ui.category_select(categories, selected, "category-" ~ key) }}
+<label><input type="checkbox" name="one_off" value="true" {% if one_off %}checked{% endif %}> One-off</label>
+<fieldset>
+  <label><input type="radio" name="apply_to" value="these" {% if not similar %}checked{% endif %}> Only {{ "this one" if count == 1 else "these " ~ count }}</label>
+  <label><input type="radio" name="apply_to" value="similar" {% if similar %}checked{% endif %}> Everything with the words</label>
+  <input name="pattern" value="{{ pattern }}" aria-label="Words to look for">
+</fieldset>
+<button>Save</button>

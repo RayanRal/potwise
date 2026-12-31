@@ -1,4 +1,4 @@
-"""The SQLite file holding the ledger. It lives outside the repo."""
+"""The SQLite file holding all of the user's data. It lives outside the repo."""
 
 import os
 import sqlite3
@@ -7,11 +7,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
-
 # Amounts are whole minor units (pence), so sums are exact.
-_SCHEMA = f"""
-BEGIN;
+_LEDGER_TABLES = """
 CREATE TABLE accounts (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -51,12 +48,45 @@ CREATE TABLE rejected_transfers (
     in_id INTEGER NOT NULL REFERENCES transactions(id),
     PRIMARY KEY (out_id, in_id)
 );
-PRAGMA user_version = {SCHEMA_VERSION};
-COMMIT;
 """
 
+_CLASSIFICATION_TABLES = """
+CREATE TABLE buckets (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    kind TEXT NOT NULL CHECK (kind IN ('spending', 'saving', 'income', 'ignored')),
+    target_percent INTEGER CHECK (target_percent BETWEEN 0 AND 100)
+);
+CREATE TABLE categories (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    bucket_id INTEGER NOT NULL REFERENCES buckets(id),
+    is_salary INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE rules (
+    id INTEGER PRIMARY KEY,
+    position INTEGER NOT NULL,
+    pattern TEXT NOT NULL,
+    is_regex INTEGER NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    one_off INTEGER NOT NULL,
+    direction TEXT CHECK (direction IN ('in', 'out')),
+    date_from TEXT,
+    date_to TEXT
+);
+CREATE TABLE classifications (
+    transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    one_off INTEGER NOT NULL,
+    rule_id INTEGER REFERENCES rules(id)
+);
+"""
 
-class LedgerError(ValueError):
+# Each entry upgrades the file by one version. Add to the end; never edit a released entry.
+_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES)
+
+
+class PotwiseError(ValueError):
     """The request cannot be carried out; nothing was changed."""
 
 
@@ -73,26 +103,30 @@ def default_path() -> Path:
     return folder / "potwise.db"
 
 
-def open_ledger(path: Path | None = None) -> sqlite3.Connection:
+def open_database(path: Path | None = None) -> sqlite3.Connection:
     path = path or default_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.touch(mode=0o600)
 
-    connection = sqlite3.connect(path, isolation_level=None)
+    # The web server may move one request between threads, but never uses two at once.
+    connection = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     version = connection.execute("PRAGMA user_version").fetchone()[0]
-    if version == 0:
-        connection.executescript(_SCHEMA)
-    elif version != SCHEMA_VERSION:
+    if version > len(_MIGRATIONS):
         connection.close()
-        raise LedgerError(f"{path} was made by a different version of Potwise")
+        raise PotwiseError(f"{path} was made by a newer version of Potwise")
+    for number, tables in enumerate(_MIGRATIONS[version:], start=version + 1):
+        connection.executescript(f"BEGIN; {tables} PRAGMA user_version = {number}; COMMIT;")
     return connection
 
 
 @contextmanager
 def atomic(connection: sqlite3.Connection) -> Iterator[None]:
-    """Save everything done inside the block, or nothing if it fails."""
+    """Save everything done inside the block, or nothing if it fails. May be nested."""
+    if connection.in_transaction:
+        yield
+        return
     connection.execute("BEGIN IMMEDIATE")
     try:
         yield

@@ -1,20 +1,21 @@
-"""Use the ledger from a terminal until there is a web page: python -m app.ledger --help"""
+"""The potwise command."""
 
 import argparse
 import sqlite3
 import sys
 from pathlib import Path
 
+import uvicorn
+
+from app.classify import apply_rules, ensure_defaults, export_profile, load_profile
+from app.database import PotwiseError, default_path, open_database
 from app.importers import StatementError, read_statements
 from app.ledger import (
-    LedgerError,
     Similar,
     SimilarTransactionsError,
     Transfer,
     add_account,
-    default_path,
     import_statements,
-    open_ledger,
     pair,
     pair_transfers,
     paired_transfers,
@@ -23,12 +24,16 @@ from app.ledger import (
 )
 
 
-def main(arguments: list[str]) -> int:
+def main(arguments: list[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
+    if options.command == "serve":
+        uvicorn.run("app.main:app", host="127.0.0.1", port=options.port)
+        return 0
     try:
-        connection = open_ledger()
-    except (LedgerError, OSError, sqlite3.Error) as error:
-        print(f"cannot open the ledger: {error}", file=sys.stderr)
+        connection = open_database()
+        ensure_defaults(connection)
+    except (PotwiseError, OSError, sqlite3.Error) as error:
+        print(f"cannot open the database: {error}", file=sys.stderr)
         return 1
     try:
         if options.command == "import":
@@ -37,14 +42,23 @@ def main(arguments: list[str]) -> int:
             add_account(connection, options.name, options.currency)
         elif options.command == "pair":
             pair(connection, options.out_id, options.in_id)
+            apply_rules(connection)
         elif options.command == "unpair":
             unpair(connection, options.out_id, options.in_id)
+            apply_rules(connection)
+        elif options.command == "load-profile":
+            missing = load_profile(connection, options.file.read_text(encoding="utf-8"))
+            print("Profile loaded")
+            if missing:
+                print(f"{missing} corrections match no imported transaction and were left out")
+        elif options.command == "export-profile":
+            print(export_profile(connection, options.with_corrections), end="")
         elif options.command == "transfers":
             _print_transfers("Paired", paired_transfers(connection))
             _print_transfers("Possible, not paired", possible_transfers(connection))
         else:
             _status(connection)
-    except LedgerError as error:
+    except (PotwiseError, OSError, UnicodeDecodeError) as error:
         print(error, file=sys.stderr)
         return 1
     finally:
@@ -53,8 +67,11 @@ def main(arguments: list[str]) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m app.ledger")
+    parser = argparse.ArgumentParser(prog="potwise")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    serve = commands.add_parser("serve", help="open the web app on this computer only")
+    serve.add_argument("--port", type=int, default=8000)
 
     commands.add_parser("status", help="show accounts and what they hold")
     commands.add_parser("transfers", help="list transfers between your accounts")
@@ -74,6 +91,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     importing.add_argument(
         "--new-number", action="store_true", help="the account has a new number, e.g. a new card"
+    )
+
+    load = commands.add_parser("load-profile", help="add categories and rules from a file")
+    load.add_argument("file", type=Path)
+
+    export = commands.add_parser("export-profile", help="print your categories and rules")
+    export.add_argument(
+        "--with-corrections",
+        action="store_true",
+        help="include choices for single transactions; for a private backup, not for sharing",
     )
 
     for name, text in (("pair", "mark two rows as a transfer"), ("unpair", "undo a pair")):
@@ -102,7 +129,7 @@ def _import(connection: sqlite3.Connection, options: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             failed = True
-        except (OSError, StatementError, LedgerError) as error:
+        except (OSError, StatementError, PotwiseError) as error:
             print(f"{path.name}: not imported. {error}", file=sys.stderr)
             failed = True
         else:
@@ -112,11 +139,12 @@ def _import(connection: sqlite3.Connection, options: argparse.Namespace) -> int:
                     f"{result.duplicates} already there, {result.similar_skipped} similar skipped"
                 )
     print(f"{pair_transfers(connection)} new transfers paired")
+    apply_rules(connection)
     return int(failed)
 
 
 def _status(connection: sqlite3.Connection) -> None:
-    print(f"Ledger: {default_path()}")
+    print(f"Database: {default_path()}")
     for row in connection.execute(
         "SELECT a.name, count(t.id) AS rows, min(t.date) AS first, max(t.date) AS last "
         "FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id "
@@ -139,4 +167,4 @@ def _print_transfers(title: str, transfers: list[Transfer]) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

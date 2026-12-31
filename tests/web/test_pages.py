@@ -1,0 +1,123 @@
+import sqlite3
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.classify import Rule, add_rule
+from app.main import app
+from tests.conftest import Save
+
+
+@pytest.fixture
+def browser(database: sqlite3.Connection) -> Iterator[TestClient]:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        yield client
+
+
+@pytest.fixture
+def january(database: sqlite3.Connection, save: Save) -> None:
+    add_rule(database, Rule("Example Employer", "Salary"))
+    save(
+        ("2026-01-05", "-80.00", "TESCO"),
+        ("2026-01-06", "-600.00", "ASOS"),
+        ("2026-01-07", "-7.00", "Mystery <b>Shop</b>"),
+        ("2026-01-08", "-900.00", "HMRC"),
+        ("2026-01-31", "2000.00", "Example Employer"),
+    )
+
+
+@pytest.mark.parametrize("path", ["/", "/year", "/transactions", "/review", "/settings"])
+def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> None:
+    assert browser.get(path).status_code == 200
+
+
+@pytest.mark.usefixtures("january")
+def test_month_page_shows_room_left_and_the_one_off_switch(browser: TestClient) -> None:
+    page = browser.get("/").text
+
+    assert "January 2026" in page
+    assert "£920" in page  # 50% of £2,000, less £80
+    assert "1 not sorted yet" in page
+    assert "1 hidden" in page and "Income tax" not in page
+    assert "Income tax" in browser.get("/?month=2026-01&one_offs=True").text
+
+
+@pytest.mark.usefixtures("january")
+def test_month_page_says_when_savings_were_used(
+    browser: TestClient, database: sqlite3.Connection, save: Save
+) -> None:
+    add_rule(database, Rule("Savings", "Savings"))
+    save(("2026-01-20", "700.00", "From Savings"))
+
+    page = browser.get("/").text
+
+    assert "taken out" in page and "still to go" not in page
+
+
+@pytest.mark.usefixtures("january")
+def test_year_page_draws_the_chart(browser: TestClient) -> None:
+    page = browser.get("/year").text
+
+    assert page.count('class="column"') == 1
+    assert "Leisure: £600" in page
+
+
+@pytest.mark.usefixtures("january")
+def test_sorting_from_the_review_page(browser: TestClient) -> None:
+    page = browser.get("/review").text
+    assert "Mystery &lt;b&gt;Shop" in page and "<b>Shop" not in page
+
+    choice = {"transaction_ids": "3", "category": "Gifts", "apply_to": "these"}
+    response = browser.post("/choose", data=choice, follow_redirects=False)
+
+    assert (response.status_code, response.headers["location"]) == (303, "/review")
+    assert "Everything is sorted" in browser.get("/review").text
+    assert "Your choice" in browser.get("/transactions/3").text
+
+
+@pytest.mark.usefixtures("january")
+def test_problems_are_explained(browser: TestClient) -> None:
+    choice = {
+        "transaction_ids": "3",
+        "category": "Gifts",
+        "apply_to": "similar",
+        "pattern": "Other",
+    }
+
+    response = browser.post("/choose", data=choice)
+
+    assert response.status_code == 400
+    assert "does not match" in response.text
+
+
+@pytest.mark.usefixtures("january")
+def test_filters_and_settings(browser: TestClient) -> None:
+    page = browser.get("/transactions?month=2026-01&category=Groceries").text
+    assert "TESCO" in page and "HMRC" not in page
+
+    browser.post("/settings/targets", data={"Leisure": "35", "Essentials": ""})
+    browser.post("/settings/categories", data={"name": "Pets", "bucket": "Essentials"})
+
+    settings = browser.get("/settings").text
+    assert 'value="35"' in settings and "Pets" in settings
+    assert browser.post("/settings/targets", data={"Leisure": "lots"}).status_code == 400
+
+
+def test_other_sites_cannot_use_the_app(browser: TestClient) -> None:
+    category = {"name": "Pets", "bucket": "Essentials"}
+    elsewhere = {"origin": "https://example.com"}
+
+    assert browser.post("/settings/categories", data=category, headers=elsewhere).status_code == 403
+    assert browser.get("/", headers={"host": "example.com"}).status_code == 400
+    same = {"origin": "http://127.0.0.1:8000"}
+    assert browser.post("/settings/categories", data=category, headers=same).status_code == 200
+
+
+def test_never_redirects_to_another_site(browser: TestClient, save: Save) -> None:
+    save(("2026-01-07", "-7.00", "Mystery"))
+    choice = {"transaction_ids": "1", "category": "Gifts", "apply_to": "these"}
+
+    for back in ("https://example.com", "//example.com"):
+        response = browser.post("/choose", data=choice | {"back": back}, follow_redirects=False)
+        assert response.headers["location"] == "/"

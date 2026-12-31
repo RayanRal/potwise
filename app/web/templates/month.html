@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+{% block title %}{{ month | month }}{% endblock %}
+{% block main %}
+<div class="toolbar">
+  <h1>{{ month | month }}</h1>
+  {% if previous %}<a class="button" href="/?{{ query(month=previous, one_offs=one_offs) }}">← {{ previous | month("%b") }}</a>{% endif %}
+  {% if next %}<a class="button" href="/?{{ query(month=next, one_offs=one_offs) }}">{{ next | month("%b") }} →</a>{% endif %}
+  <span class="space"></span>
+  {{ ui.one_off_switch(one_offs, report.hidden_one_offs, "/?" ~ query(month=month, one_offs=not one_offs)) }}
+</div>
+{{ ui.notices(report) }}
+{% if basis %}
+<p class="muted">Measured against {{ basis.month | month("%B") }}'s salary of {{ basis.amount | money(report.currency) }}{% if basis.month != month %}, because this month's has not arrived{% endif %}.</p>
+<section class="tiles">
+  {% for bucket in report.buckets if bucket.target_percent is not none %}
+  {% set room = basis.room(bucket) %}
+  <article class="tile">
+    <h2>{{ bucket.name }}</h2>
+    {% set taken_out = bucket.kind == "saving" and bucket.amount < 0 %}
+    <p class="figure">{{ (bucket.amount if taken_out else room) | abs | money(report.currency) }}
+      <small>{% if bucket.kind == "spending" %}{{ "left" if room >= 0 else "over" }}{% elif taken_out %}taken out{% else %}{{ "still to go" if room > 0 else "above goal" }}{% endif %}</small></p>
+    <div class="meter {{ 'over' if bucket.kind == 'spending' and room < 0 }}"><span style="width: {{ [[basis.share(bucket.amount) / bucket.target_percent * 100, 0] | max, 100] | min if bucket.target_percent else 100 }}%"></span></div>
+    <p class="muted">{% if taken_out %}More taken out than put in; {% else %}{{ bucket.amount | money(report.currency) }} is {{ "%.0f" | format(basis.share(bucket.amount)) }}% of salary; {% endif %}{{ "limit" if bucket.kind == "spending" else "goal" }} {{ bucket.target_percent }}%</p>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<p class="notice">No salary found up to this month, so shares and room left cannot be worked out. Give your pay a category marked as salary in <a href="/settings">Settings</a>.</p>
+{% endif %}
+<table>
+  <thead><tr><th>Category</th><th class="number">Amount</th><th class="number">Share of salary</th></tr></thead>
+  {% for bucket in report.buckets if bucket.categories %}
+  <tbody>
+    <tr class="group"><th>{{ bucket.name }}</th><td class="number">{{ bucket.amount | money(report.currency) }}</td><td class="number">{% if basis %}{{ "%.1f" | format(basis.share(bucket.amount)) }}%{% endif %}</td></tr>
+    {% for line in bucket.categories %}
+    <tr><td><a href="/transactions?{{ query(month=month, category=line.name) }}">{{ line.name }}</a></td><td class="number">{{ line.amount | money(report.currency) }}</td><td class="number">{% if basis %}{{ "%.1f" | format(basis.share(line.amount)) }}%{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+{% endblock %}

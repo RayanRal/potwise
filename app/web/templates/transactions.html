@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block main %}
+<h1>Transactions</h1>
+<form class="toolbar" method="get">
+  <label>Month <select name="month"><option value="">All</option>{% for item in months | reverse %}<option value="{{ item }}" {% if item == month %}selected{% endif %}>{{ item | month }}</option>{% endfor %}</select></label>
+  <label>Category <select name="category"><option value="">All</option>{% for bucket, items in categories.items() if items %}<optgroup label="{{ bucket }}">{% for item in items %}<option {% if item.name == category %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <label>Text <input name="text" type="search" value="{{ text }}"></label>
+  <button>Show</button>
+  <span class="muted">{{ rows | length }} found</span>
+</form>
+<div class="scroll">
+<table>
+  <thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Category</th><th class="number">Amount</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <td class="date">{{ row.date }}</td>
+    <td><a href="/transactions/{{ row.id }}?{{ query(back=here) }}">{{ row.description or "No description" }}</a></td>
+    <td>{{ row.account }}</td>
+    <td>{% if row.is_transfer %}<span class="muted">Own transfer</span>{% elif row.category %}{{ row.category }}{% if row.one_off %} <span class="tag">one-off</span>{% endif %}{% else %}<span class="muted">Not sorted</span>{% endif %}</td>
+    <td class="number">{{ row.amount_minor | money(row.currency, True) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

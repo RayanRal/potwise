@@ -1,0 +1,112 @@
+# The starting point for everyone. All of it can be changed in the app or by loading a profile.
+
+buckets = [
+  { name = "Essentials", kind = "spending", target_percent = 50 },
+  { name = "Leisure", kind = "spending", target_percent = 30 },
+  { name = "Investments", kind = "saving", target_percent = 20 },
+  { name = "Income", kind = "income" },
+  { name = "Own accounts", kind = "ignored" },
+]
+
+categories = [
+  { name = "Rent", bucket = "Essentials" },
+  { name = "Council tax", bucket = "Essentials" },
+  { name = "Utilities", bucket = "Essentials" },
+  { name = "Phone", bucket = "Essentials" },
+  { name = "Groceries", bucket = "Essentials" },
+  { name = "Transport", bucket = "Essentials" },
+  { name = "Health & pharmacy", bucket = "Essentials" },
+  { name = "Household & services", bucket = "Essentials" },
+  { name = "Bank fees", bucket = "Essentials" },
+  { name = "Government & legal fees", bucket = "Essentials" },
+  { name = "Eating out", bucket = "Leisure" },
+  { name = "Coffee & bakery", bucket = "Leisure" },
+  { name = "Pubs & bars", bucket = "Leisure" },
+  { name = "Events, games & culture", bucket = "Leisure" },
+  { name = "Shopping", bucket = "Leisure" },
+  { name = "Subscriptions", bucket = "Leisure" },
+  { name = "Travel", bucket = "Leisure" },
+  { name = "Gifts", bucket = "Leisure" },
+  { name = "Other leisure", bucket = "Leisure" },
+  { name = "Savings", bucket = "Investments" },
+  { name = "Investing", bucket = "Investments" },
+  { name = "Salary", bucket = "Income", salary = true },
+  { name = "Bonus", bucket = "Income" },
+  { name = "Cashback", bucket = "Income" },
+  { name = "Income tax", bucket = "Income" },
+  { name = "Other income", bucket = "Income" },
+  { name = "Between own accounts", bucket = "Own accounts" },
+]
+
+# Card repayments whose other side has not been imported.
+[[rules]]
+category = "Between own accounts"
+direction = "in"
+words = ["PAYMENT RECEIVED - THANK YOU", "PAYMENT - THANK YOU"]
+
+# A yearly bill, so it is marked as a one-off and does not distort the month it is paid in.
+[[rules]]
+category = "Income tax"
+one_off = true
+words = ["HMRC"]
+
+[[rules]]
+category = "Council tax"
+words = ["COUNCIL TAX"]
+
+[[rules]]
+category = "Utilities"
+words = ["THAMES WATER", "BRITISH GAS", "E.ON", "E.ON NEXT", "OCTOPUS ENERGY", "EDF ENERGY", "OVO ENERGY", "SCOTTISHPOWER"]
+
+[[rules]]
+category = "Phone"
+words = ["VODAFONE", "EE LIMITED", "GIFFGAFF", "VOXI", "THREE.CO.UK"]
+
+[[rules]]
+category = "Eating out"
+words = ["UBER EATS", "UBER *EATS", "DELIVEROO", "JUST EAT", "ITSU", "KFC", "MCDONALDS", "MCDONALD'S", "NANDOS", "NANDO'S", "CHIPOTLE", "TORTILLA", "WAGAMAMA", "PIZZA EXPRESS", "FIVE GUYS"]
+
+[[rules]]
+category = "Transport"
+words = ["TFL", "TRANSPORT FOR LONDON", "UBER TRIP", "UBER *TRIP"]
+
+[[rules]]
+category = "Travel"
+words = ["TRAINLINE", "NATIONAL EXPRESS", "RYANAIR", "EASYJET", "BRITISH AIRWAYS", "BOOKING.COM", "AIRBNB"]
+
+[[rules]]
+category = "Groceries"
+regex = '\b(TESCO|SAINSBURY\W?S?|WAITROSE|ALDI|LIDL|ASDA|MORRISONS|OCADO|CO-?OP|M&S)\b'
+
+[[rules]]
+category = "Health & pharmacy"
+words = ["BOOTS", "SUPERDRUG", "PHARMACY"]
+
+[[rules]]
+category = "Subscriptions"
+words = ["NETFLIX", "SPOTIFY", "DISNEY PLUS", "YOUTUBE", "YOUTUBEPREMIUM", "APPLE.COM/BILL", "AMAZON PRIME", "PRIME VIDEO", "CRUNCHYROLL", "NOW TV", "ADOBE"]
+
+[[rules]]
+category = "Coffee & bakery"
+words = ["COFFEE", "STARBUCKS", "COSTA", "PRET", "PRET A MANGER", "CAFFE NERO", "GREGGS", "GAILS", "GAIL'S"]
+
+[[rules]]
+category = "Pubs & bars"
+words = ["WETHERSPOON", "WETHERSPOONS", "PUB", "BREWERY", "TAPROOM"]
+
+[[rules]]
+category = "Events, games & culture"
+words = ["TICKETMASTER", "DICE.FM", "EVENTBRITE", "ODEON", "VUE", "CINEWORLD", "CURZON", "STEAM", "STEAMGAMES.COM"]
+
+[[rules]]
+category = "Shopping"
+words = ["AMAZON", "AMZNMKTPLACE", "ASOS", "ARGOS", "JOHN LEWIS", "IKEA", "UNIQLO", "EBAY", "ETSY"]
+
+[[rules]]
+category = "Bank fees"
+words = ["TRANSACTION FEE", "PLAN FEE", "OVERDRAFT FEE"]
+
+[[rules]]
+category = "Cashback"
+direction = "in"
+words = ["CASHBACK"]

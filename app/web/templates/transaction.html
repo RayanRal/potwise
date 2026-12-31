@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+{% block title %}{{ row.description }}{% endblock %}
+{% block main %}
+<p><a href="{{ back }}">← Back</a></p>
+<h1>{{ row.description or "No description" }}</h1>
+<dl>
+  <dt>Amount</dt><dd>{{ row.amount_minor | money(row.currency, True) }}{% if row.original_amount %} ({{ row.original_amount }}){% endif %}</dd>
+  <dt>Date</dt><dd>{{ row.date }}</dd>
+  <dt>Account</dt><dd>{{ row.account }}</dd>
+  {% if row.details %}<dt>Details</dt><dd>{{ row.details }}</dd>{% endif %}
+  <dt>Sorted by</dt><dd>{% if row.is_transfer %}Paired as a transfer between your own accounts{% elif row.chosen %}Your choice{% elif row.rule %}The rule “{{ row.rule }}”{% else %}Not sorted yet{% endif %}</dd>
+</dl>
+{% if not row.is_transfer %}
+<form class="choice" method="post" action="/choose">
+  <input type="hidden" name="transaction_ids" value="{{ row.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% set key, selected, one_off, similar, count = row.id, row.category, row.one_off, False, 1 %}
+  {% include "choice.html" %}
+</form>
+{% if row.chosen %}
+<form method="post" action="/undo">
+  <input type="hidden" name="transaction_id" value="{{ row.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button class="quiet">Undo my choice and use the rules</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

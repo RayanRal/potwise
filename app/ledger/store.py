@@ -8,8 +8,8 @@ from datetime import date
 from decimal import Decimal
 from enum import Enum
 
+from app.database import PotwiseError, atomic
 from app.importers import Statement, Transaction
-from app.ledger.database import LedgerError, atomic
 
 _SIMILAR_DAYS = 5
 
@@ -24,7 +24,7 @@ class Similar(Enum):
     KEEP = "keep"
 
 
-class SimilarTransactionsError(LedgerError):
+class SimilarTransactionsError(PotwiseError):
     pass
 
 
@@ -39,11 +39,11 @@ class ImportResult:
 def add_account(connection: sqlite3.Connection, name: str, currency: str = "GBP") -> None:
     name = name.strip()
     if not name:
-        raise LedgerError("an account needs a name")
+        raise PotwiseError("an account needs a name")
     try:
         connection.execute("INSERT INTO accounts (name, currency) VALUES (?, ?)", (name, currency))
     except sqlite3.IntegrityError as error:
-        raise LedgerError(f"there is already an account called {name!r}") from error
+        raise PotwiseError(f"there is already an account called {name!r}") from error
 
 
 def import_statements(
@@ -72,7 +72,7 @@ def _import(
 ) -> ImportResult:
     account = _find_account(connection, statement, account_name, new_number)
     if statement.currency and statement.currency != account["currency"]:
-        raise LedgerError(
+        raise PotwiseError(
             f"the statement is in {statement.currency} but {account['name']} "
             f"is in {account['currency']}"
         )
@@ -109,20 +109,20 @@ def _find_account(
 
     if name is None:
         if known is None:
-            raise LedgerError("cannot tell which account this file belongs to; name the account")
+            raise PotwiseError("cannot tell which account this file belongs to; name the account")
         return known
 
     account = connection.execute("SELECT * FROM accounts WHERE name = ?", (name,)).fetchone()
     if account is None:
-        raise LedgerError(f"there is no account called {name!r}")
+        raise PotwiseError(f"there is no account called {name!r}")
     if known is not None and known["id"] != account["id"]:
-        raise LedgerError(f"this file belongs to {known['name']}, not {account['name']}")
+        raise PotwiseError(f"this file belongs to {known['name']}, not {account['name']}")
     if fingerprint and known is None:
         has_number = connection.execute(
             "SELECT 1 FROM account_numbers WHERE account_id = ?", (account["id"],)
         ).fetchone()
         if has_number and not new_number:
-            raise LedgerError(
+            raise PotwiseError(
                 f"this file has a different account number from earlier files for {account['name']}"
             )
         connection.execute(
@@ -252,5 +252,5 @@ def _texts(transaction: Transaction) -> set[str]:
 def _minor(amount: Decimal) -> int:
     minor = amount * 100
     if minor != int(minor):
-        raise LedgerError(f"{amount} has more than two decimal places")
+        raise PotwiseError(f"{amount} has more than two decimal places")
     return int(minor)

@@ -6,26 +6,25 @@ from pathlib import Path
 
 import pytest
 
+from app.cli import main
+from app.database import PotwiseError, open_database
 from app.importers import Statement, Transaction
 from app.ledger import (
-    LedgerError,
     Similar,
     SimilarTransactionsError,
     add_account,
     import_statements,
-    open_ledger,
     pair,
     pair_transfers,
     paired_transfers,
     possible_transfers,
     unpair,
 )
-from app.ledger.__main__ import main
 
 
 @pytest.fixture
 def ledger(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    connection = open_ledger(tmp_path / "data" / "test.db")
+    connection = open_database(tmp_path / "data" / "test.db")
     add_account(connection, "Bank")
     add_account(connection, "Card")
     yield connection
@@ -55,12 +54,12 @@ def count(ledger: sqlite3.Connection) -> int:
 
 def test_saves_exact_amounts_and_survives_reopening(tmp_path: Path) -> None:
     path = tmp_path / "test.db"
-    connection = open_ledger(path)
+    connection = open_database(path)
     add_account(connection, "Bank")
     save(connection, "Bank", row(1, "-0.10"), row(1, "-0.20"), row(2, "1234.56"))
     connection.close()
 
-    reopened = open_ledger(path)
+    reopened = open_database(path)
 
     total = reopened.execute("SELECT sum(amount_minor) FROM transactions").fetchone()[0]
     assert total == 123426
@@ -123,14 +122,14 @@ def test_repeat_purchases_in_one_format_are_not_questioned(ledger: sqlite3.Conne
 
 
 def test_remembers_which_account_a_number_belongs_to(ledger: sqlite3.Connection) -> None:
-    with pytest.raises(LedgerError, match="name the account"):
+    with pytest.raises(PotwiseError, match="name the account"):
         save(ledger, None, row(1, "-1.00"), number="1111")
     save(ledger, "Bank", row(1, "-1.00"), number="1111")
 
     assert save(ledger, None, row(2, "-1.00"), number="1111") == (1, 0, 0)
-    with pytest.raises(LedgerError, match="belongs to Bank"):
+    with pytest.raises(PotwiseError, match="belongs to Bank"):
         save(ledger, "Card", row(3, "-1.00"), number="1111")
-    with pytest.raises(LedgerError, match="different account number"):
+    with pytest.raises(PotwiseError, match="different account number"):
         save(ledger, "Bank", row(3, "-1.00"), number="2222")
     assert save(ledger, "Bank", row(3, "-1.00"), number="2222", new_number=True) == (1, 0, 0)
     assert "1111" not in "".join(ledger.iterdump())
@@ -140,7 +139,7 @@ def test_a_failing_file_saves_nothing(ledger: sqlite3.Connection) -> None:
     good = Statement("OFX", (row(1, "-1.00"),), currency="GBP")
     bad = Statement("OFX", (row(1, "-1.00"),), currency="EUR")
 
-    with pytest.raises(LedgerError, match="EUR"):
+    with pytest.raises(PotwiseError, match="EUR"):
         import_statements(ledger, [good, bad], "file", "Bank")
 
     assert count(ledger) == 0
@@ -195,7 +194,7 @@ def test_manual_pairs_must_balance(ledger: sqlite3.Connection) -> None:
     save(ledger, "Bank", row(1, "-50.00"))
     save(ledger, "Card", row(1, "40.00"))
 
-    with pytest.raises(LedgerError, match="same amount"):
+    with pytest.raises(PotwiseError, match="same amount"):
         pair(ledger, 1, 2)
 
 

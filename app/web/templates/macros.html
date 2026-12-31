@@ -1,0 +1,26 @@
+{% macro category_select(categories, selected, id) %}
+<select name="category" id="{{ id }}" required>
+  <option value="">Choose…</option>
+  {% for bucket, items in categories.items() if items %}
+  <optgroup label="{{ bucket }}">
+    {% for item in items %}
+    <option {% if item.name == selected %}selected{% endif %}>{{ item.name }}</option>
+    {% endfor %}
+  </optgroup>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% macro one_off_switch(on, count, address) %}
+<a class="button" href="{{ address }}">{{ "Hide one-offs" if on else "Include one-offs" }}</a>
+{% if not on and count %}<span class="muted">{{ count }} hidden</span>{% endif %}
+{% endmacro %}
+
+{% macro notices(report) %}
+{% if report.unsorted_count %}
+<p class="notice"><strong>{{ report.unsorted_count }} not sorted yet</strong> ({{ report.unsorted_amount | money(report.currency) }}), so not in the totals below. <a href="/review">Sort them</a></p>
+{% endif %}
+{% if report.other_currencies %}
+<p class="notice">Only {{ report.currency }} accounts are included. Left out: {{ report.other_currencies | join(", ") }}.</p>
+{% endif %}
+{% endmacro %}

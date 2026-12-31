@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<h1>Settings</h1>
+<h2>Targets</h2>
+<p class="muted">Share of your salary: a limit for spending, a goal for saving. Leave empty for no target.</p>
+<form class="toolbar" method="post" action="/settings/targets">
+  {% for bucket in buckets if bucket.kind in ("spending", "saving") %}
+  <label>{{ bucket.name }} <input class="short" name="{{ bucket.name }}" type="number" min="0" max="100" value="{{ bucket.target_percent if bucket.target_percent is not none }}"> %</label>
+  {% endfor %}
+  <button>Save</button>
+</form>
+<h2>Categories</h2>
+{% for bucket, items in categories.items() %}
+<p><strong>{{ bucket }}:</strong> {% for item in items %}{{ item.name }}{% if item.is_salary %} (salary){% endif %}{{ ", " if not loop.last }}{% endfor %}</p>
+{% endfor %}
+<form class="toolbar" method="post" action="/settings/categories">
+  <label>Name <input name="name" required></label>
+  <label>Bucket <select name="bucket">{% for bucket in buckets %}<option>{{ bucket.name }}</option>{% endfor %}</select></label>
+  <label><input type="checkbox" name="is_salary" value="true"> Counts as salary</label>
+  <button>Add or move</button>
+</form>
+<h2 id="rules">Rules</h2>
+<p class="muted">Tried from the top; the first match wins. Your own choices always come before rules.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Looks for</th><th>Category</th><th>Only when</th><th class="number">Used</th><th></th></tr></thead>
+  <tbody>
+  {% for saved in rules %}
+  <tr>
+    <td class="pattern">{{ saved.rule.pattern }}{% if saved.rule.is_regex %} <span class="tag">regex</span>{% endif %}</td>
+    <td>{{ saved.rule.category }}{% if saved.rule.one_off %} <span class="tag">one-off</span>{% endif %}</td>
+    <td>{% if saved.rule.direction %}money {{ saved.rule.direction }}{% endif %}{% if saved.rule.date_from %} from {{ saved.rule.date_from }}{% endif %}{% if saved.rule.date_to %} until {{ saved.rule.date_to }}{% endif %}</td>
+    <td class="number">{{ saved.uses }}</td>
+    <td><form method="post" action="/settings/rules/delete"><input type="hidden" name="rule_id" value="{{ saved.id }}"><button class="quiet" aria-label="Delete the rule {{ saved.rule.pattern }}">Delete</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

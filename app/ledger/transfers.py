@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 
-from app.ledger.database import LedgerError, atomic
+from app.database import PotwiseError, atomic
 
 _DAYS_BEFORE = 1
 _DAYS_AFTER = 3
@@ -76,13 +76,13 @@ def pair(connection: sqlite3.Connection, out_id: int, in_id: int) -> None:
             (out_id, in_id),
         ).fetchone()
         if fits is None:
-            raise LedgerError(
+            raise PotwiseError(
                 "a transfer needs money leaving one account and the same amount arriving in another"
             )
         try:
             connection.execute("INSERT INTO transfers VALUES (?, ?)", (out_id, in_id))
         except sqlite3.IntegrityError as error:
-            raise LedgerError("one of these is already part of a transfer") from error
+            raise PotwiseError("one of these is already part of a transfer") from error
         connection.execute(
             "DELETE FROM rejected_transfers WHERE out_id = ? AND in_id = ?", (out_id, in_id)
         )
@@ -95,7 +95,7 @@ def unpair(connection: sqlite3.Connection, out_id: int, in_id: int) -> None:
             "DELETE FROM transfers WHERE out_id = ? AND in_id = ?", (out_id, in_id)
         )
         if deleted.rowcount == 0:
-            raise LedgerError("these two are not paired")
+            raise PotwiseError("these two are not paired")
         connection.execute("INSERT INTO rejected_transfers VALUES (?, ?)", (out_id, in_id))
 
 

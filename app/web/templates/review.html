@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Review{% endblock %}
+{% block main %}
+<h1>Review</h1>
+{% if not queue %}
+<p>Everything is sorted.</p>
+{% else %}
+<p class="muted">{{ queue | length }} to sort, largest first. A suggested category is a guess from your earlier choices, so check it before saving.</p>
+{% for group in queue %}
+<article class="card">
+  <div class="toolbar">
+    <h2>{{ group.description or "No description" }}</h2>
+    <span class="space"></span>
+    <strong>{{ group.amount_minor | money(group.currency, True) }}</strong>
+  </div>
+  <p class="muted">{{ group.transaction_ids | length }} transaction{{ "s" if group.transaction_ids | length > 1 }}, {{ group.first_date }}{% if group.last_date != group.first_date %} to {{ group.last_date }}{% endif %}{% if group.details %} · {{ group.details }}{% endif %}{% if group.suggestion %} · Suggested: {{ group.suggestion }}{% endif %}</p>
+  <form class="choice" method="post" action="/choose">
+    {% for id in group.transaction_ids %}<input type="hidden" name="transaction_ids" value="{{ id }}">{% endfor %}
+    <input type="hidden" name="back" value="/review">
+    {% set key, selected, one_off, similar, count, pattern = loop.index, group.suggestion, False, True, group.transaction_ids | length, group.pattern %}
+    {% include "choice.html" %}
+  </form>
+</article>
+{% endfor %}
+{% endif %}
+{% endblock %}
