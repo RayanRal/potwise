@@ -20,13 +20,28 @@
     {% set taken_out = bucket.kind == "saving" and bucket.amount < 0 %}
     <p class="figure">{{ (bucket.amount if taken_out else room) | abs | money(report.currency) }}
       <small>{% if bucket.kind == "spending" %}{{ "left" if room >= 0 else "over" }}{% elif taken_out %}taken out{% else %}{{ "still to go" if room > 0 else "above goal" }}{% endif %}</small></p>
-    <div class="meter {{ 'over' if bucket.kind == 'spending' and room < 0 }}"><span style="width: {{ [[basis.share(bucket.amount) / bucket.target_percent * 100, 0] | max, 100] | min if bucket.target_percent else 100 }}%"></span></div>
+    {% set scale = 100 / bucket.target_percent if bucket.target_percent else 0 %}
+    {% set used = [[basis.share(bucket.amount) * scale, 0] | max, 100] | min if scale else 100 %}
+    <div class="meter {{ 'over' if bucket.kind == 'spending' and room < 0 }}"><span style="width: {{ used }}%"></span>{% if bucket.planned %}<span class="planned" style="width: {{ [basis.share(bucket.planned) * scale, 100 - used] | min }}%"></span>{% endif %}</div>
     <p class="muted">{% if taken_out %}More taken out than put in; {% else %}{{ bucket.amount | money(report.currency) }} is {{ "%.0f" | format(basis.share(bucket.amount)) }}% of salary; {% endif %}{{ "limit" if bucket.kind == "spending" else "goal" }} {{ bucket.target_percent }}%</p>
+    {% if bucket.planned %}<p class="muted">Upcoming payments of {{ bucket.planned | money(report.currency) }} already taken off</p>{% endif %}
   </article>
   {% endfor %}
 </section>
 {% else %}
 <p class="notice">No salary found up to this month, so shares and room left cannot be worked out. Give your pay a category marked as salary in <a href="/settings">Settings</a>.</p>
+{% endif %}
+{% if payments %}
+<h2>Still to pay</h2>
+<table>
+  <thead><tr><th>Date</th><th>Name</th><th>Category</th><th class="number">Amount</th></tr></thead>
+  <tbody>
+  {% for saved in payments %}
+  <tr><td class="date">{{ saved.payment.date }}</td><td class="pattern">{{ saved.payment.name }}</td><td>{{ saved.payment.category }}</td><td class="number">{{ saved.payment.amount | money(report.currency) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted">Not in the table below. <a href="/upcoming">Change upcoming payments</a></p>
 {% endif %}
 <table>
   <thead><tr><th>Category</th><th class="number">Amount</th><th class="number">Share of salary</th></tr></thead>

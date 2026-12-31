@@ -82,8 +82,18 @@ CREATE TABLE classifications (
 );
 """
 
+_PLANNING_TABLES = """
+CREATE TABLE planned_payments (
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL,
+    name TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor > 0)
+);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
-_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES)
+_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES, _PLANNING_TABLES)
 
 
 class PotwiseError(ValueError):

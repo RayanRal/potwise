@@ -37,6 +37,7 @@ button { background: var(--accent); border-color: var(--accent); color: var(--su
 button.quiet { background: none; border-color: var(--line); color: var(--text); }
 input[type="checkbox"], input[type="radio"] { padding: 0; }
 input.short { width: 72px; }
+input.amount { width: 110px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0 28px; }
 .tile, .card { padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
@@ -46,8 +47,10 @@ input.short { width: 72px; }
 .card .toolbar { margin: 0; }
 .figure { font-size: 34px; font-weight: 600; line-height: 1.2; }
 .figure small { font-size: 15px; font-weight: 400; }
-.meter { height: 8px; margin: 10px 0; border-radius: 4px; background: var(--track); overflow: hidden; }
-.meter span { display: block; height: 100%; border-radius: 4px; background: var(--s0); }
+.meter { display: flex; height: 8px; margin: 10px 0; border-radius: 4px; background: var(--track); overflow: hidden; }
+.meter span { height: 100%; background: var(--s0); }
+.meter span:last-child { border-radius: 0 4px 4px 0; }
+.meter .planned { opacity: 0.55; }
 .meter.over span { background: var(--over); }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

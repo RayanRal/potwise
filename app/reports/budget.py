@@ -22,6 +22,8 @@ class BucketTotal:
     target_percent: int | None
     amount: int
     categories: tuple[CategoryTotal, ...]
+    planned: int = 0
+    """Upcoming payments, not part of the amount."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,16 +54,21 @@ class SalaryBasis:
         return amount / self.amount * 100
 
     def room(self, bucket: BucketTotal) -> int | None:
-        """What is left of the bucket's target; negative once it is passed."""
+        """What is left of the target after upcoming payments; negative once it is passed."""
         if bucket.target_percent is None:
             return None
-        return round(self.amount * bucket.target_percent / 100) - bucket.amount
+        return round(self.amount * bucket.target_percent / 100) - bucket.amount - bucket.planned
 
 
-def available_months(connection: sqlite3.Connection) -> list[str]:
-    """Months from the first transaction to the last, as "2026-01", including empty ones."""
+def available_months(connection: sqlite3.Connection, include_planned: bool = False) -> list[str]:
+    """Months from the first transaction to the last, as "2026-01", including empty ones.
+
+    Upcoming payments can widen the range.
+    """
     first, last = connection.execute(
-        "SELECT substr(min(date), 1, 7), substr(max(date), 1, 7) FROM transactions"
+        "SELECT substr(min(date), 1, 7), substr(max(date), 1, 7) FROM "
+        "(SELECT date FROM transactions UNION ALL SELECT date FROM planned_payments WHERE ?)",
+        (include_planned,),
     ).fetchone()
     if first is None:
         return []
@@ -96,6 +103,14 @@ def budget_report(
             if row["one_off"]:
                 amounts[row["category_id"]] = amounts.get(row["category_id"], 0) + row["amount"]
 
+    planned = dict(
+        connection.execute(
+            "SELECT c.bucket_id, sum(p.amount_minor) FROM planned_payments p "  # noqa: S608
+            "JOIN categories c ON c.id = p.category_id "
+            f"WHERE substr(p.date, 1, 7) IN ({marks}) GROUP BY c.bucket_id",
+            tuple(months),
+        ).fetchall()
+    )
     category_rows = connection.execute(
         "SELECT id, bucket_id, name, is_salary FROM categories"
     ).fetchall()
@@ -115,6 +130,7 @@ def budget_report(
                     bucket["target_percent"],
                     sum(total.amount for total in totals),
                     tuple(sorted(totals, key=lambda total: (-total.amount, total.name))),
+                    planned.get(bucket["id"], 0),
                 )
             )
 
@@ -144,6 +160,10 @@ def salary_basis(connection: sqlite3.Connection, month: str) -> SalaryBasis | No
         (currency, month),
     ).fetchone()
     return SalaryBasis(row["month"], row["amount"]) if row else None
+
+
+def report_currency(connection: sqlite3.Connection) -> str:
+    return _currencies(connection)[0]
 
 
 def _currencies(connection: sqlite3.Connection) -> tuple[str, tuple[str, ...]]:

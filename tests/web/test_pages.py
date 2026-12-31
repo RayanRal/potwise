@@ -27,7 +27,9 @@ def january(database: sqlite3.Connection, save: Save) -> None:
     )
 
 
-@pytest.mark.parametrize("path", ["/", "/year", "/transactions", "/review", "/settings"])
+@pytest.mark.parametrize(
+    "path", ["/", "/year", "/transactions", "/review", "/upcoming", "/settings"]
+)
 def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> None:
     assert browser.get(path).status_code == 200
 
@@ -53,6 +55,36 @@ def test_month_page_says_when_savings_were_used(
     page = browser.get("/").text
 
     assert "taken out" in page and "still to go" not in page
+
+
+@pytest.mark.usefixtures("january")
+def test_upcoming_payment_is_taken_off_until_removed(browser: TestClient) -> None:
+    payment = {"name": "Boiler", "amount": "£1,120.50", "day": "2026-01-30", "category": "Rent"}
+
+    assert "£1,120.50" in browser.post("/upcoming", data=payment).text
+    page = browser.get("/").text
+    assert "Boiler" in page and "£200" in page and "over</small>" in page  # £920 less £1,120.50
+
+    assert "Boiler" not in browser.post("/upcoming/remove", data={"payment_id": "1"}).text
+    assert "£920" in browser.get("/").text
+
+
+@pytest.mark.usefixtures("january")
+def test_later_months_open_when_something_is_planned(browser: TestClient) -> None:
+    payment = {"name": "Trip", "amount": "100", "day": "2026-03-10", "category": "Travel"}
+    browser.post("/upcoming", data=payment)
+
+    assert "January 2026" in browser.get("/").text  # still opens on the latest statements
+    march = browser.get("/?month=2026-03").text
+    assert "Trip" in march and "January's salary" in march
+    assert browser.get("/?month=2026-04").status_code == 404
+
+
+@pytest.mark.parametrize("amount", ["lots", "0", "-5", "1.234"])
+def test_upcoming_payment_needs_a_real_amount(browser: TestClient, amount: str) -> None:
+    payment = {"name": "Trip", "amount": amount, "day": "2026-03-10", "category": "Travel"}
+
+    assert browser.post("/upcoming", data=payment).status_code == 400
 
 
 @pytest.mark.usefixtures("january")

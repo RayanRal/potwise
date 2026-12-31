@@ -7,6 +7,7 @@ from app.reports.budget import (
     SalaryBasis,
     available_months,
     budget_report,
+    report_currency,
     salary_basis,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "SalaryBasis",
     "available_months",
     "budget_report",
+    "report_currency",
     "salary_basis",
 ]

@@ -26,7 +26,9 @@ from app.classify import (
     undo_choice,
 )
 from app.database import PotwiseError, open_database
-from app.reports import available_months, budget_report, salary_basis
+from app.importers.base import StatementError, parse_amount
+from app.planning import PlannedPayment, add_payment, payments, remove_payment
+from app.reports import available_months, budget_report, report_currency, salary_basis
 from app.web.chart import spending_chart
 
 router = APIRouter()
@@ -82,24 +84,25 @@ def show_error(request: Request, error: Exception) -> Response:
 def month_page(
     request: Request, connection: Database, month: str = "", one_offs: bool = False
 ) -> Response:
-    months = available_months(connection)
-    if not months:
+    imported = available_months(connection)
+    if not imported:
         return _page(request, "empty.html", {})
-    month = month or months[-1]
+    month = month or imported[-1]
+    months = available_months(connection, include_planned=True)
     if month not in months:
-        raise HTTPException(404, "There are no transactions in that month.")
+        raise HTTPException(404, "There is nothing in that month.")
     place = months.index(month)
     return _page(
         request,
         "month.html",
         {
             "month": month,
-            "months": months,
             "previous": months[place - 1] if place else None,
             "next": months[place + 1] if place + 1 < len(months) else None,
             "one_offs": one_offs,
             "report": budget_report(connection, [month], one_offs),
             "basis": salary_basis(connection, month),
+            "payments": payments(connection, month),
         },
     )
 
@@ -237,6 +240,43 @@ def undo(
     return _go(back)
 
 
+@router.get("/upcoming")
+def upcoming_page(request: Request, connection: Database) -> Response:
+    spending = {bucket.name for bucket in buckets(connection) if bucket.kind == "spending"}
+    return _page(
+        request,
+        "upcoming.html",
+        {
+            "payments": payments(connection),
+            "currency": report_currency(connection),
+            "today": date.today(),
+            "categories": {
+                name: items
+                for name, items in _grouped_categories(connection).items()
+                if name in spending
+            },
+        },
+    )
+
+
+@router.post("/upcoming")
+def save_payment(
+    connection: Database,
+    name: Annotated[str, Form()],
+    amount: Annotated[str, Form()],
+    day: Annotated[date, Form()],
+    category: Annotated[str, Form()],
+) -> Response:
+    add_payment(connection, PlannedPayment(day, name, category, _minor(amount)))
+    return _go("/upcoming")
+
+
+@router.post("/upcoming/remove")
+def delete_payment(connection: Database, payment_id: Annotated[int, Form()]) -> Response:
+    remove_payment(connection, payment_id)
+    return _go("/upcoming")
+
+
 @router.get("/settings")
 def settings_page(request: Request, connection: Database) -> Response:
     return _page(
@@ -290,6 +330,16 @@ def _grouped_categories(connection: sqlite3.Connection) -> dict[str, list[Catego
     for category in categories(connection):
         grouped[category.bucket].append(category)
     return grouped
+
+
+def _minor(text: str) -> int:
+    try:
+        amount = parse_amount(text) * 100
+    except StatementError as error:
+        raise PotwiseError(str(error)) from error
+    if amount != int(amount):
+        raise PotwiseError(f"{text!r} has more than two decimal places")
+    return int(amount)
 
 
 def _here(request: Request) -> str:
