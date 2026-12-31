@@ -62,6 +62,17 @@ def review_queue(connection: sqlite3.Connection) -> list[ReviewGroup]:
     return sorted(queue, key=lambda group: -abs(group.amount_minor))
 
 
+def review_count(connection: sqlite3.Connection) -> int:
+    """How long the queue is, without working out any suggestions."""
+    count: int = connection.execute(
+        "SELECT count(*) FROM (SELECT DISTINCT t.description, t.amount_minor > 0, a.currency "
+        "FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "WHERE t.id NOT IN (SELECT transaction_id FROM classifications) "
+        "AND t.id NOT IN (SELECT out_id FROM transfers UNION SELECT in_id FROM transfers))"
+    ).fetchone()[0]
+    return count
+
+
 def suggest_pattern(description: str) -> str:
     """Guess the merchant's name, dropping card-reader prefixes, branch numbers and towns."""
     name = _CARD_READER.sub("", description).strip()

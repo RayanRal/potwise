@@ -10,11 +10,14 @@
 <body>
 <header>
   <a class="brand" href="/">Potwise</a>
-  <nav>
-    {% for path, name in [("/", "Overview"), ("/month", "Month"), ("/year", "Year"), ("/review", "Review"), ("/upcoming", "Upcoming"), ("/investments", "Investments"), ("/import", "Import"), ("/settings", "Settings")] %}
-    <a href="{{ path }}" {% if request.url.path == path %}aria-current="page"{% endif %}>{{ name }}</a>
+  {% macro links(items) %}
+    {% for path, name in items %}
+    <a href="{{ path }}" {% if request.url.path == path or (path != "/" and request.url.path.startswith(path ~ "/")) %}aria-current="page"{% endif %}>{{ name }}{% if path == "/review" and to_review %} <span class="tag" title="{{ to_review }} to sort">{{ to_review }}</span>{% endif %}</a>
     {% endfor %}
-  </nav>
+  {% endmacro %}
+  <nav aria-label="Main">{{ links([("/", "Overview"), ("/month", "Month"), ("/year", "Year"), ("/investments", "Investments")]) }}</nav>
+  <span class="space"></span>
+  <nav class="side" aria-label="Upkeep">{{ links([("/review", "Review"), ("/import", "Import"), ("/settings", "Settings")]) }}</nav>
 </header>
 <main>{% block main %}{% endblock %}</main>
 <footer><a href="/transactions">All transactions</a></footer>

@@ -27,7 +27,6 @@ def january(database: sqlite3.Connection, save: Save) -> None:
         "/year",
         "/transactions",
         "/review",
-        "/upcoming",
         "/investments",
         "/import",
         "/settings",
@@ -79,23 +78,36 @@ def test_month_page_says_when_savings_were_used(
 def test_upcoming_payment_is_taken_off_until_removed(browser: TestClient) -> None:
     payment = {"name": "Boiler", "amount": "£1,120.50", "day": "2026-01-30", "category": "Rent"}
 
+    done = {"payment_id": "1", "month": "2026-01"}
+
     assert "£1,120.50" in browser.post("/upcoming", data=payment).text
     page = browser.get("/month").text
     assert "Boiler" in page and "£200 <small>over" in page  # £920 less £1,120.50
 
-    assert "Boiler" not in browser.post("/upcoming/remove", data={"payment_id": "1"}).text
+    assert "Boiler" not in browser.post("/upcoming/remove", data=done).text
     assert "£920" in browser.get("/month").text
 
 
 @pytest.mark.usefixtures("january")
 def test_later_months_open_when_something_is_planned(browser: TestClient) -> None:
     payment = {"name": "Trip", "amount": "100", "day": "2026-03-10", "category": "Travel"}
-    browser.post("/upcoming", data=payment)
+    assert "March 2026" in browser.post("/upcoming", data=payment).text
 
     assert "January 2026" in browser.get("/month").text  # still opens on the latest statements
     march = browser.get("/month?month=2026-03").text
     assert "Trip" in march and "January's salary" in march
     assert browser.get("/month?month=2026-04").status_code == 404
+    assert "month=2026-03#upcoming" in browser.get("/month").text
+    done = browser.post("/upcoming/remove", data={"payment_id": "1", "month": "2026-03"})
+    assert done.status_code == 200 and "January 2026" in done.text  # March is gone
+
+
+@pytest.mark.usefixtures("january")
+def test_menu_counts_what_is_left_to_sort(browser: TestClient) -> None:
+    assert 'title="1 to sort"' in browser.get("/year").text
+    choice = {"transaction_ids": "3", "category": "Shopping", "apply_to": "these"}
+
+    assert "to sort" not in browser.post("/choose", data=choice).text
 
 
 @pytest.mark.parametrize("amount", ["lots", "0", "-5", "1.234"])

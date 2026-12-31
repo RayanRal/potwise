@@ -51,13 +51,12 @@ def remove_payment(connection: sqlite3.Connection, payment_id: int) -> None:
     connection.execute("DELETE FROM planned_payments WHERE id = ?", (payment_id,))
 
 
-def payments(connection: sqlite3.Connection, month: str | None = None) -> list[SavedPayment]:
-    """Payments still to be made, earliest first; for one month, such as "2026-01", or all."""
+def payments(connection: sqlite3.Connection) -> list[SavedPayment]:
+    """Payments still to be made, earliest first."""
     rows = connection.execute(
         "SELECT p.id, p.date, p.name, c.name AS category, p.amount_minor FROM planned_payments p "
         "JOIN categories c ON c.id = p.category_id "
-        "WHERE :month IS NULL OR substr(p.date, 1, 7) = :month ORDER BY p.date, p.id",
-        {"month": month},
+        "ORDER BY p.date, p.id"
     )
     return [
         SavedPayment(

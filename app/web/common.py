@@ -11,7 +11,7 @@ from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app.classify import ensure_defaults
+from app.classify import ensure_defaults, review_count
 from app.database import PotwiseError, open_database
 from app.importers.base import StatementError, parse_amount
 
@@ -49,10 +49,11 @@ templates.env.globals["query"] = lambda **values: urlencode(
 )
 
 
-def database() -> Iterator[sqlite3.Connection]:
+def database(request: Request) -> Iterator[sqlite3.Connection]:
     connection = open_database()
     try:
         ensure_defaults(connection)
+        request.state.connection = connection
         yield connection
     finally:
         connection.close()
@@ -64,6 +65,9 @@ Database = Annotated[sqlite3.Connection, Depends(database)]
 def render(
     request: Request, template: str, context: dict[str, Any], status_code: int = 200
 ) -> HTMLResponse:
+    connection = getattr(request.state, "connection", None)
+    if connection is not None and status_code == 200:  # after an error it is already closed
+        context = context | {"to_review": review_count(connection)}
     return templates.TemplateResponse(request, template, context, status_code=status_code)
 
 

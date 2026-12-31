@@ -32,7 +32,6 @@ from app.reports import (
     available_months,
     budget_report,
     compare_with_usual,
-    report_currency,
     salary_basis,
 )
 from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
@@ -72,6 +71,7 @@ def month_page(
     place = months.index(month)
     report, basis = budget_report(connection, [month], one_offs), salary_basis(connection, month)
     comparison = compare_with_usual(connection, month, one_offs)
+    planned = payments(connection)
     return render(
         request,
         "month.html",
@@ -85,7 +85,11 @@ def month_page(
             "pots": pots(report, basis) if basis else [],
             "comparison": comparison,
             "finding": finding(comparison, report.currency) if comparison else None,
-            "payments": payments(connection, month),
+            "payments": [item for item in planned if f"{item.payment.date:%Y-%m}" == month],
+            "elsewhere": [item for item in planned if f"{item.payment.date:%Y-%m}" != month],
+            "can_plan": month >= imported[-1],
+            "today": date.today(),
+            "categories": _spending_categories(connection),
         },
     )
 
@@ -278,25 +282,6 @@ def undo(
     return go(back)
 
 
-@router.get("/upcoming")
-def upcoming_page(request: Request, connection: Database) -> Response:
-    spending = {bucket.name for bucket in buckets(connection) if bucket.kind == "spending"}
-    return render(
-        request,
-        "upcoming.html",
-        {
-            "payments": payments(connection),
-            "currency": report_currency(connection),
-            "today": date.today(),
-            "categories": {
-                name: items
-                for name, items in _grouped_categories(connection).items()
-                if name in spending
-            },
-        },
-    )
-
-
 @router.post("/upcoming")
 def save_payment(
     connection: Database,
@@ -306,13 +291,19 @@ def save_payment(
     category: Annotated[str, Form()],
 ) -> Response:
     add_payment(connection, PlannedPayment(day, name, category, minor_units(amount)))
-    return go("/upcoming")
+    return go(f"/month?month={day:%Y-%m}#upcoming")
 
 
 @router.post("/upcoming/remove")
-def delete_payment(connection: Database, payment_id: Annotated[int, Form()]) -> Response:
+def delete_payment(
+    connection: Database,
+    payment_id: Annotated[int, Form()],
+    month: Annotated[str, Form()] = "",
+) -> Response:
     remove_payment(connection, payment_id)
-    return go("/upcoming")
+    if month not in available_months(connection, include_planned=True):
+        return go("/month#upcoming")  # the payment was all there was in that month
+    return go(f"/month?{urlencode({'month': month})}#upcoming")
 
 
 @router.get("/settings")
@@ -355,6 +346,12 @@ def save_category(
 def remove_rule(connection: Database, rule_id: Annotated[int, Form()]) -> Response:
     delete_rule(connection, rule_id)
     return go("/settings#rules")
+
+
+def _spending_categories(connection: sqlite3.Connection) -> dict[str, list[Category]]:
+    spending = {bucket.name for bucket in buckets(connection) if bucket.kind == "spending"}
+    grouped = _grouped_categories(connection)
+    return {name: items for name, items in grouped.items() if name in spending}
 
 
 def _grouped_categories(connection: sqlite3.Connection) -> dict[str, list[Category]]:

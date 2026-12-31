@@ -21,6 +21,7 @@ body { margin: 0; background: var(--surface); color: var(--text); font: 15px/1.5
 header, main { max-width: 1080px; margin: 0 auto; padding: 16px 24px; }
 header { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.side { font-size: 14px; }
 nav a { color: var(--muted); text-decoration: none; }
 nav a[aria-current] { color: var(--text); font-weight: 600; }
 h1, h2, h3, .brand, .reasons strong { font-family: var(--heading); }
@@ -148,7 +149,9 @@ h1.month { font-size: 26px; font-weight: 700; }
 .columns .balance { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+summary { cursor: pointer; color: var(--accent); }
 @media (max-width: 700px) {
+  header .space { display: none; }
   .changes a { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; font-size: 14px; }
   .changes .number .muted { display: none; }
   .pots { grid-template-columns: minmax(0, 1fr); }

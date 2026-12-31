@@ -34,7 +34,7 @@
 </div>
 {% endif %}
 {% if basis %}
-<h2>Where the salary went</h2>
+<h2>Where the salary goes</h2>
 <p class="salary">{{ basis.month | month("%B") }}'s salary of {{ basis.amount | money(report.currency) }}{% if basis.month != month %}, because this month's has not arrived{% endif %}</p>
 <section class="pots" style="--pots: {% for pot in pots %}minmax(150px, {{ [pot.bucket.target_percent, 15] | max }}fr) {% endfor %}">
   {% for pot in pots %}
@@ -58,17 +58,41 @@
 {% else %}
 <p class="notice">No salary found up to this month, so shares and room left cannot be worked out. Give your pay a category marked as salary in <a href="/settings">Settings</a>.</p>
 {% endif %}
+{% if payments or can_plan %}
+<h2 id="upcoming">Still to pay</h2>
 {% if payments %}
-<h2>Still to pay</h2>
+<div class="scroll">
 <table>
-  <thead><tr><th>Date</th><th>Name</th><th>Category</th><th class="number">Amount</th></tr></thead>
+  <thead><tr><th>Date</th><th>Name</th><th>Category</th><th class="number">Amount</th><th></th></tr></thead>
   <tbody>
   {% for saved in payments %}
-  <tr><td class="date">{{ saved.payment.date }}</td><td class="pattern">{{ saved.payment.name }}</td><td>{{ saved.payment.category }}</td><td class="number">{{ saved.payment.amount | money(report.currency) }}</td></tr>
+  <tr>
+    <td class="date">{{ saved.payment.date | day }}{% if saved.payment.date < today %} <span class="tag">date passed</span>{% endif %}</td>
+    <td>{{ saved.payment.name }}</td>
+    <td>{{ saved.payment.category }}</td>
+    <td class="number">{{ saved.payment.amount | money(report.currency, True) }}</td>
+    <td class="number"><form method="post" action="/upcoming/remove"><input type="hidden" name="payment_id" value="{{ saved.id }}"><input type="hidden" name="month" value="{{ month }}"><button class="quiet" aria-label="Remove {{ saved.payment.name }}, paid or cancelled">Paid or cancelled</button></form></td>
+  </tr>
   {% endfor %}
   </tbody>
 </table>
-<p class="muted">Not in the table below. <a href="/upcoming">Change upcoming payments</a></p>
+</div>
+<p class="muted">Already taken off what is left, but not in the table below. Remove a payment once it is in your statements, or it will count twice.</p>
+{% else %}
+<p class="muted">Nothing planned this month.</p>
+{% endif %}
+{% if elsewhere %}<p class="muted">In other months: {% for saved in elsewhere %}<a href="/month?month={{ saved.payment.date.strftime("%Y-%m") }}#upcoming">{{ saved.payment.name }}</a> on {{ saved.payment.date | day }}{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+<details>
+  <summary>Add an upcoming payment</summary>
+  <form class="toolbar" method="post" action="/upcoming">
+    <label>Name <input name="name" required></label>
+    <label>Amount <input class="amount" name="amount" inputmode="decimal" maxlength="12" required></label>
+    <label>Date <input name="day" type="date" required></label>
+    <label for="category">Category</label>
+    {{ ui.category_select(categories, "", "category") }}
+    <button>Add</button>
+  </form>
+</details>
 {% endif %}
 <h2>All categories</h2>
 <table>
