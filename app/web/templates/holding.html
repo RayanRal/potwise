@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ "Change holding" if saved else "Add holding" }}{% endblock %}
+{% block main %}
+{% set holding = saved.holding if saved else none %}
+<p><a href="/investments">← Investments</a></p>
+<h1>{{ holding.label() if holding else "Add holding" }}</h1>
+<form class="stack" method="post" action="/investments/holding">
+  {% if saved %}<input type="hidden" name="id" value="{{ saved.id }}">{% endif %}
+  <label>Company <input name="company" value="{{ holding.company if holding else "" }}" required></label>
+  <label>Type <select name="kind">{% for kind in kinds %}<option {% if holding and holding.kind == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+  <label>Risk <select name="risk"><option value="">Not set</option>{% for risk in risks %}<option {% if holding and holding.risk == risk %}selected{% endif %}>{{ risk }}</option>{% endfor %}</select></label>
+  <label>Name or ticker <input name="name" value="{{ holding.name if holding else "" }}" placeholder="Optional"></label>
+  <label>Currency <input class="short" name="currency" maxlength="3" value="{{ holding.currency if holding else currency }}" {% if is_used %}readonly{% endif %} required></label>
+  <fieldset class="stack" id="deposit">
+    <label>AER, % <input class="short" name="aer" inputmode="decimal" value="{{ holding.aer if holding and holding.aer is not none else "" }}"></label>
+    <label>Start date <input name="starts" type="date" value="{{ holding.starts or "" if holding else "" }}"></label>
+    <label>End date <input name="ends" type="date" value="{{ holding.ends or "" if holding else "" }}"></label>
+  </fieldset>
+  <button>Save</button>
+</form>
+{% if saved and not is_used %}
+<form method="post" action="/investments/holding/delete"><input type="hidden" name="id" value="{{ saved.id }}"><button class="quiet">Delete this holding</button></form>
+{% elif saved %}
+<p class="muted">Sold or closed? Leave its amount empty in the next snapshot. Its history stays.</p>
+{% endif %}
+<script src="/static/holding.js" defer></script>
+{% endblock %}

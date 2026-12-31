@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Investments{% endblock %}
+{% block main %}
+<div class="toolbar">
+  <h1>Investments</h1>
+  <span class="space"></span>
+  <a class="button" href="/investments/holding">Add holding</a>
+  {% if holdings %}<a class="button primary" href="/investments/snapshot">New snapshot</a>{% endif %}
+</div>
+{% if not holdings %}
+<p>Add each deposit, fund or stock once. Then every month or so, enter what they are worth.</p>
+{% else %}
+{% if snapshots %}
+{% set latest, previous = snapshots[0], snapshots[1] if snapshots | length > 1 else none %}
+<section class="tiles">
+  <article class="tile">
+    <h2>Total</h2>
+    <p class="figure">{{ latest.total() | money(currency) }}</p>
+    <p class="muted">on {{ latest.date }}</p>
+  </article>
+  {% if previous %}
+  {% set change = latest.total() - previous.total() %}
+  <article class="tile">
+    <h2>Change</h2>
+    <p class="figure">{{ change | signed(currency) }}{% if previous.total() %} <small>{{ "%+.1f" | format(change / previous.total() * 100) | replace("-", "−") }}%</small>{% endif %}</p>
+    <p class="muted">since {{ previous.date }}, including money you added or took out</p>
+  </article>
+  {% endif %}
+  <article class="tile">
+    <h2>By risk</h2>
+    {% for risk, amount in risks.items() %}
+    <p>{{ risk }}: <strong>{{ amount | money(currency) }}</strong> <span class="muted">{{ "%.0f" | format(amount / latest.total() * 100) }}%</span></p>
+    {% endfor %}
+  </article>
+</section>
+{% if chart %}{{ ui.stacked_chart(chart, "Value by type", currency) }}{% endif %}
+{% else %}
+<p class="notice">No amounts yet. Add a snapshot to say what these are worth.</p>
+{% endif %}
+<div class="scroll">
+<table class="wide">
+  <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Details</th>{% if snapshots | length > 1 %}<th class="number">Change</th>{% endif %}{% for snapshot in snapshots %}<th class="number"><a href="/investments/snapshot?day={{ snapshot.date }}">{{ snapshot.date }}</a></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for item in holdings %}
+  {% set holding = item.holding %}
+  <tr>
+    <td><a href="/investments/holding?id={{ item.id }}">{{ holding.label() }}</a></td>
+    <td>{{ holding.kind }}</td>
+    <td>{{ holding.risk or "" }}</td>
+    <td>{% if holding.aer is not none %}{{ holding.aer }}% AER {% endif %}{% if holding.starts %}from {{ holding.starts }} {% endif %}{% if holding.ends %}until {{ holding.ends }}{% if holding.ends < today %} <span class="tag">ended</span>{% endif %}{% endif %}{% if holding.currency != currency %}{% if snapshots and item.id in snapshots[0].amounts %}{{ snapshots[0].amounts[item.id] | money(holding.currency) }} at {{ snapshots[0].rates[holding.currency] }}{% else %}{{ holding.currency }}{% endif %}{% endif %}</td>
+    {% if snapshots | length > 1 %}<td class="number">{% if item.id in snapshots[0].values and item.id in snapshots[1].values %}{{ (snapshots[0].values[item.id] - snapshots[1].values[item.id]) | signed(currency) }}{% elif item.id in snapshots[0].values %}new{% elif item.id in snapshots[1].values %}gone{% endif %}</td>{% endif %}
+    {% for snapshot in snapshots %}<td class="number">{% if item.id in snapshot.values %}{{ snapshot.values[item.id] | money(currency) }}{% endif %}</td>{% endfor %}
+  </tr>
+  {% endfor %}
+  {% if snapshots %}
+  <tr class="group"><th colspan="4">Total</th>{% if snapshots | length > 1 %}<td class="number">{{ (snapshots[0].total() - snapshots[1].total()) | signed(currency) }}</td>{% endif %}{% for snapshot in snapshots %}<td class="number">{{ snapshot.total() | money(currency) }}</td>{% endfor %}</tr>
+  {% endif %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

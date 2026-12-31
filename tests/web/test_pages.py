@@ -1,18 +1,10 @@
 import sqlite3
-from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.classify import Rule, add_rule
-from app.main import app
 from tests.conftest import Save
-
-
-@pytest.fixture
-def browser(database: sqlite3.Connection) -> Iterator[TestClient]:
-    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
-        yield client
 
 
 @pytest.fixture
@@ -28,7 +20,7 @@ def january(database: sqlite3.Connection, save: Save) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/year", "/transactions", "/review", "/upcoming", "/settings"]
+    "path", ["/", "/year", "/transactions", "/review", "/upcoming", "/investments", "/settings"]
 )
 def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> None:
     assert browser.get(path).status_code == 200

@@ -9,28 +9,7 @@
   {{ ui.one_off_switch(one_offs, total.hidden_one_offs, "/year?" ~ query(year=year, one_offs=not one_offs)) }}
 </div>
 {{ ui.notices(total) }}
-{% if chart %}
-<figure>
-  <figcaption>Spending by month
-    <span class="legend">{% for name in chart.series %}<span><i class="series-{{ loop.index0 % 8 }}"></i>{{ name }}</span>{% endfor %}</span>
-  </figcaption>
-  <div class="scroll"><svg viewBox="0 0 880 260" role="img" aria-label="Spending by month; the table below has every number">
-    {% for tick in chart.ticks %}
-    <line class="grid" x1="56" x2="880" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
-    <text class="axis" x="48" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.amount | money(total.currency) }}</text>
-    {% endfor %}
-    {% for column in chart.columns %}
-    <g class="column" tabindex="0" data-title="{{ column.month | month }}" data-lines="{% for bucket in reports[loop.index0].buckets if bucket.kind == 'spending' %}{{ bucket.name }}: {{ bucket.amount | money(total.currency) }}&#10;{% endfor %}">
-      <rect class="hit" x="{{ column.x }}" y="0" width="{{ column.width }}" height="232"/>
-      {% for segment in column.segments %}<path class="series-{{ segment.series % 8 }}" d="{{ segment.path }}"/>{% endfor %}
-      <text class="axis" x="{{ column.centre }}" y="252" text-anchor="middle">{{ column.month | month("%b") }}</text>
-    </g>
-    {% endfor %}
-  </svg></div>
-  <div class="tooltip" hidden></div>
-</figure>
-<script src="/static/chart.js" defer></script>
-{% endif %}
+{% if chart %}{{ ui.stacked_chart(chart, "Spending by month", total.currency) }}{% endif %}
 <div class="scroll">
 <table class="wide">
   <thead><tr><th>Category</th>{% for month in months %}<th class="number"><a href="/?{{ query(month=month, one_offs=one_offs) }}">{{ month | month("%b") }}</a></th>{% endfor %}<th class="number">Total</th><th class="number">Share of salary</th></tr></thead>

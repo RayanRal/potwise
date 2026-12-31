@@ -1,13 +1,11 @@
 import sqlite3
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import date
-from pathlib import Path
-from typing import Annotated, Any
-from urllib.parse import urlencode, urlsplit
+from typing import Annotated
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.responses import PlainTextResponse, Response
 
 from app.classify import (
     Category,
@@ -18,54 +16,21 @@ from app.classify import (
     choose,
     choose_for_similar,
     delete_rule,
-    ensure_defaults,
     review_queue,
     rules,
     set_target,
     suggest_pattern,
     undo_choice,
 )
-from app.database import PotwiseError, open_database
-from app.importers.base import StatementError, parse_amount
+from app.database import PotwiseError
 from app.planning import PlannedPayment, add_payment, payments, remove_payment
 from app.reports import available_months, budget_report, report_currency, salary_basis
 from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
 from app.web.chart import spending_chart
+from app.web.common import Database, go, here, local_path, minor_units, render
 
 router = APIRouter()
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
-
-_SYMBOLS = {"GBP": "£", "EUR": "€", "USD": "$"}
 _TRANSFERS = "SELECT out_id FROM transfers UNION SELECT in_id FROM transfers"
-
-
-def money(minor: int, currency: str = "GBP", pence: bool = False) -> str:
-    symbol = _SYMBOLS.get(currency, f"{currency} ")
-    sign = "−" if minor < 0 and (pence or round(minor / 100)) else ""
-    return f"{sign}{symbol}{abs(minor) / 100:,.{2 if pence else 0}f}"
-
-
-def month_name(month: str, style: str = "%B %Y") -> str:
-    return date.fromisoformat(f"{month}-01").strftime(style)
-
-
-templates.env.filters["money"] = money
-templates.env.filters["month"] = month_name
-templates.env.globals["query"] = lambda **values: urlencode(
-    {key: value for key, value in values.items() if value}
-)
-
-
-def database() -> Iterator[sqlite3.Connection]:
-    connection = open_database()
-    try:
-        ensure_defaults(connection)
-        yield connection
-    finally:
-        connection.close()
-
-
-Database = Annotated[sqlite3.Connection, Depends(database)]
 
 
 async def only_from_this_site(
@@ -78,7 +43,7 @@ async def only_from_this_site(
 
 
 def show_error(request: Request, error: Exception) -> Response:
-    return _page(request, "error.html", {"message": str(error)}, status_code=400)
+    return render(request, "error.html", {"message": str(error)}, status_code=400)
 
 
 @router.get("/")
@@ -87,13 +52,13 @@ def month_page(
 ) -> Response:
     imported = available_months(connection)
     if not imported:
-        return _page(request, "empty.html", {})
+        return render(request, "empty.html", {})
     month = month or imported[-1]
     months = available_months(connection, include_planned=True)
     if month not in months:
         raise HTTPException(404, "There is nothing in that month.")
     place = months.index(month)
-    return _page(
+    return render(
         request,
         "month.html",
         {
@@ -114,7 +79,7 @@ def year_page(
 ) -> Response:
     available = available_months(connection)
     if not available:
-        return _page(request, "empty.html", {})
+        return render(request, "empty.html", {})
     years = sorted({month[:4] for month in available})
     year = year or years[-1]
     months = [month for month in available if month.startswith(f"{year}-")]
@@ -125,7 +90,7 @@ def year_page(
         {line.name: line.amount for bucket in report.buckets for line in bucket.categories}
         for report in reports
     ]
-    return _page(
+    return render(
         request,
         "year.html",
         {
@@ -160,7 +125,7 @@ def transactions_page(
         "ORDER BY t.date DESC, t.id",
         {"month": month, "category": category, "text": text.strip()},
     ).fetchall()
-    return _page(
+    return render(
         request,
         "transactions.html",
         {
@@ -170,7 +135,7 @@ def transactions_page(
             "month": month,
             "category": category,
             "text": text,
-            "here": _here(request),
+            "here": here(request),
         },
     )
 
@@ -194,14 +159,14 @@ def transaction_page(
     ).fetchone()
     if row is None:
         raise HTTPException(404, "There is no such transaction.")
-    return _page(
+    return render(
         request,
         "transaction.html",
         {
             "row": row,
             "pattern": suggest_pattern(row["description"]),
             "categories": _grouped_categories(connection),
-            "back": _local(back),
+            "back": local_path(back),
         },
     )
 
@@ -218,12 +183,12 @@ def save_period(
         set_period(connection, transaction_id, first_month.strip(), last_month.strip())
     else:
         clear_period(connection, transaction_id)
-    return _go(back)
+    return go(back)
 
 
 @router.get("/review")
 def review_page(request: Request, connection: Database) -> Response:
-    return _page(
+    return render(
         request,
         "review.html",
         {
@@ -249,7 +214,7 @@ def save_choice(
         choose_for_similar(connection, transaction_ids, rule)
     else:
         choose(connection, transaction_ids, category, one_off)
-    return _go(back)
+    return go(back)
 
 
 @router.post("/undo")
@@ -259,13 +224,13 @@ def undo(
     back: Annotated[str, Form()] = "/transactions",
 ) -> Response:
     undo_choice(connection, transaction_id)
-    return _go(back)
+    return go(back)
 
 
 @router.get("/upcoming")
 def upcoming_page(request: Request, connection: Database) -> Response:
     spending = {bucket.name for bucket in buckets(connection) if bucket.kind == "spending"}
-    return _page(
+    return render(
         request,
         "upcoming.html",
         {
@@ -289,19 +254,19 @@ def save_payment(
     day: Annotated[date, Form()],
     category: Annotated[str, Form()],
 ) -> Response:
-    add_payment(connection, PlannedPayment(day, name, category, _minor(amount)))
-    return _go("/upcoming")
+    add_payment(connection, PlannedPayment(day, name, category, minor_units(amount)))
+    return go("/upcoming")
 
 
 @router.post("/upcoming/remove")
 def delete_payment(connection: Database, payment_id: Annotated[int, Form()]) -> Response:
     remove_payment(connection, payment_id)
-    return _go("/upcoming")
+    return go("/upcoming")
 
 
 @router.get("/settings")
 def settings_page(request: Request, connection: Database) -> Response:
-    return _page(
+    return render(
         request,
         "settings.html",
         {
@@ -321,7 +286,7 @@ async def save_targets(request: Request, connection: Database) -> Response:
             if value and not value.isdecimal():
                 raise PotwiseError(f"{value!r} is not a whole percentage")
             set_target(connection, bucket.name, int(value) if value else None)
-    return _go("/settings")
+    return go("/settings")
 
 
 @router.post("/settings/categories")
@@ -332,19 +297,13 @@ def save_category(
     is_salary: Annotated[bool, Form()] = False,
 ) -> Response:
     add_category(connection, Category(name, bucket, is_salary))
-    return _go("/settings")
+    return go("/settings")
 
 
 @router.post("/settings/rules/delete")
 def remove_rule(connection: Database, rule_id: Annotated[int, Form()]) -> Response:
     delete_rule(connection, rule_id)
-    return _go("/settings#rules")
-
-
-def _page(
-    request: Request, template: str, context: dict[str, Any], status_code: int = 200
-) -> HTMLResponse:
-    return templates.TemplateResponse(request, template, context, status_code=status_code)
+    return go("/settings#rules")
 
 
 def _grouped_categories(connection: sqlite3.Connection) -> dict[str, list[Category]]:
@@ -352,26 +311,3 @@ def _grouped_categories(connection: sqlite3.Connection) -> dict[str, list[Catego
     for category in categories(connection):
         grouped[category.bucket].append(category)
     return grouped
-
-
-def _minor(text: str) -> int:
-    try:
-        amount = parse_amount(text) * 100
-    except StatementError as error:
-        raise PotwiseError(str(error)) from error
-    if amount != int(amount):
-        raise PotwiseError(f"{text!r} has more than two decimal places")
-    return int(amount)
-
-
-def _here(request: Request) -> str:
-    return f"{request.url.path}?{request.url.query}" if request.url.query else request.url.path
-
-
-def _local(path: str) -> str:
-    """Only ever send the browser to one of this app's own pages."""
-    return path if path.startswith("/") and not path.startswith(("//", "/\\")) else "/"
-
-
-def _go(path: str) -> Response:
-    return RedirectResponse(_local(path), status_code=303)

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ "Change snapshot" if editing else "New snapshot" }}{% endblock %}
+{% block main %}
+<p><a href="/investments">← Investments</a></p>
+<h1>{{ "Snapshot of " ~ editing.date if editing else "New snapshot" }}</h1>
+<p class="muted">{% if start and not editing %}Filled in from {{ start.date }}, so change what is different. {% endif %}Leave an amount empty if you no longer hold it.</p>
+<form method="post" action="/investments/snapshot">
+  {% if editing %}<input type="hidden" name="replaces" value="{{ editing.date }}">{% endif %}
+  <div class="toolbar">
+    <label>Date <input name="day" type="date" max="{{ today }}" value="{{ editing.date if editing else today }}" required></label>
+    {% for code in foreign %}
+    <label>1 {{ code }} in {{ currency }} <input class="amount" name="rate_{{ code }}" inputmode="decimal" value="{{ start.rates.get(code, "") if start else "" }}"></label>
+    {% endfor %}
+  </div>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Amount</th></tr></thead>
+    <tbody>
+    {% for item in holdings %}
+    <tr>
+      <td><label for="amount-{{ item.id }}">{{ item.holding.label() }}</label></td>
+      <td>{{ item.holding.kind }}</td>
+      <td>{{ item.holding.risk or "" }}</td>
+      <td class="date"><input class="amount" id="amount-{{ item.id }}" name="amount_{{ item.id }}" inputmode="decimal" maxlength="15" value="{{ "%.2f" | format(start.amounts[item.id] / 100) if start and item.id in start.amounts else "" }}"> {{ item.holding.currency }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><button>Save</button></p>
+</form>
+{% if editing %}
+<form method="post" action="/investments/snapshot/delete"><input type="hidden" name="day" value="{{ editing.date }}"><button class="quiet">Delete this snapshot</button></form>
+{% endif %}
+{% endblock %}

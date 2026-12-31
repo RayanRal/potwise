@@ -101,8 +101,44 @@ CREATE TABLE covered_periods (
 );
 """
 
+_INVESTMENT_TABLES = """
+CREATE TABLE holdings (
+    id INTEGER PRIMARY KEY,
+    company TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    risk TEXT,
+    name TEXT NOT NULL,
+    aer TEXT,
+    starts TEXT,
+    ends TEXT
+);
+CREATE TABLE snapshots (
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL UNIQUE
+);
+CREATE TABLE snapshot_rates (
+    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id),
+    currency TEXT NOT NULL,
+    rate TEXT NOT NULL,
+    PRIMARY KEY (snapshot_id, currency)
+);
+CREATE TABLE snapshot_amounts (
+    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id),
+    holding_id INTEGER NOT NULL REFERENCES holdings(id),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+    PRIMARY KEY (snapshot_id, holding_id)
+);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
-_MIGRATIONS = (_LEDGER_TABLES, _CLASSIFICATION_TABLES, _PLANNING_TABLES, _PERIOD_TABLES)
+_MIGRATIONS = (
+    _LEDGER_TABLES,
+    _CLASSIFICATION_TABLES,
+    _PLANNING_TABLES,
+    _PERIOD_TABLES,
+    _INVESTMENT_TABLES,
+)
 
 
 class PotwiseError(ValueError):

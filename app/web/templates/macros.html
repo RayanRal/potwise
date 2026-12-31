@@ -24,3 +24,26 @@
 <p class="notice">Only {{ report.currency }} accounts are included. Left out: {{ report.other_currencies | join(", ") }}.</p>
 {% endif %}
 {% endmacro %}
+
+{% macro stacked_chart(chart, caption, currency) %}
+<figure>
+  <figcaption>{{ caption }}
+    <span class="legend">{% for place, name in chart.series %}<span><i class="series-{{ place % 8 }}"></i>{{ name }}</span>{% endfor %}</span>
+  </figcaption>
+  <div class="scroll"><svg viewBox="0 0 880 260" role="img" aria-label="{{ caption }}; the table below has every number">
+    {% for tick in chart.ticks %}
+    <line class="grid" x1="76" x2="880" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+    <text class="axis" x="68" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.amount | money(currency) }}</text>
+    {% endfor %}
+    {% for column in chart.columns %}
+    <g class="column" tabindex="0" data-title="{{ column.title }}" data-lines="{% for name, amount in column.amounts if amount %}{{ name }}: {{ amount | money(currency) }}&#10;{% endfor %}">
+      <rect class="hit" x="{{ column.x }}" y="0" width="{{ column.width }}" height="232"/>
+      {% for segment in column.segments %}<path class="series-{{ segment.series % 8 }}" d="{{ segment.path }}"/>{% endfor %}
+      <text class="axis" x="{{ column.centre }}" y="252" text-anchor="middle">{{ column.label }}</text>
+    </g>
+    {% endfor %}
+  </svg></div>
+  <div class="tooltip" hidden></div>
+</figure>
+<script src="/static/chart.js" defer></script>
+{% endmacro %}
