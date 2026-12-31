@@ -12,7 +12,10 @@ DEPOSIT = "Deposit"
 PENSION = "Pension"
 CREDIT = "Credit"
 CURRENT = "Current"
-KINDS = (CURRENT, CREDIT, DEPOSIT, "Shares", "Bonds", "Cash", "Crypto", PENSION, "Other")
+CASH = "Cash"
+EVERYDAY = (CURRENT, CREDIT, CASH)
+"""Money to live on. It changes because of income and spending, not because it grows."""
+KINDS = (CURRENT, CREDIT, DEPOSIT, "Shares", "Bonds", CASH, "Crypto", PENSION, "Other")
 RISKS = ("Low", "Medium", "High")
 
 

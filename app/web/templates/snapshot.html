@@ -14,7 +14,7 @@
   </div>
   <div class="scroll">
   <table>
-    <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Amount</th></tr></thead>
+    <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Amount</th><th>Added from elsewhere</th></tr></thead>
     <tbody>
     {% for item in holdings %}
     <tr>
@@ -22,11 +22,13 @@
       <td>{{ item.holding.kind }}</td>
       <td>{{ item.holding.risk or "" }}</td>
       <td class="date"><input class="amount" id="amount-{{ item.id }}" name="amount_{{ item.id }}" inputmode="decimal" maxlength="15" value="{{ "%.2f" | format(start.amounts[item.id] / 100) if start and item.id in start.amounts else "" }}"> {{ item.holding.currency }}</td>
+      <td class="date">{% if item.holding.kind not in everyday %}<input class="amount" name="added_{{ item.id }}" inputmode="decimal" maxlength="15" aria-label="Added to {{ item.holding.label() }} from elsewhere" value="{{ "%.2f" | format(editing.added[item.id] / 100) if editing and item.id in editing.added else "" }}">{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  <p class="muted">Added from elsewhere is money since the last snapshot that did not come from your bank accounts, such as your employer's pension payments, or something you already had and only started tracking now. Use a minus for money taken out. It keeps growth honest.</p>
   <p><button>Save</button></p>
 </form>
 {% if editing %}

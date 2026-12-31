@@ -1,6 +1,8 @@
 """Savings and investments, entered by hand. Nothing is looked up or fetched."""
 
+from app.investments.changes import Change, explain_change
 from app.investments.holdings import (
+    EVERYDAY,
     KINDS,
     PENSION,
     RISKS,
@@ -24,9 +26,11 @@ from app.investments.progress import (
 from app.investments.snapshots import Snapshot, delete_snapshot, save_snapshot, snapshots
 
 __all__ = [
+    "EVERYDAY",
     "KINDS",
     "PENSION",
     "RISKS",
+    "Change",
     "Holding",
     "Point",
     "SavedHolding",
@@ -39,6 +43,7 @@ __all__ = [
     "delete_holding",
     "delete_snapshot",
     "earlier_totals",
+    "explain_change",
     "holdings",
     "progress",
     "save_snapshot",

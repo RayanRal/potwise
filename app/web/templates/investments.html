@@ -18,6 +18,7 @@
 {% endif %}
 {% if points %}
 {% set latest, previous = points[-1], points[-2] if points | length > 1 else none %}
+{% set latest_change = changes[0].change if changes and previous and changes[0].change.until == latest.date and changes[0].change.since == previous.date else none %}
 <section class="tiles">
   <article class="tile">
     <h2>{{ "Total of everything" if everything else "Total" }}</h2>
@@ -29,13 +30,17 @@
   <article class="tile">
     <h2>Change</h2>
     <p class="figure">{{ change | signed(currency) }}{% if previous.total > 0 %} <small>{{ "%+.1f" | format(change / previous.total * 100) | replace("-", "−") }}%</small>{% endif %}</p>
-    <p class="muted">since {{ previous.date }}, including money you added or took out</p>
+    <p class="muted">since {{ previous.date }}{% if not latest_change %}, including money you added or took out{% endif %}</p>
+    {% if latest_change %}
+    <p>You added: <strong>{{ latest_change.added() | signed(currency) }}</strong></p>
+    <p>Growth: <strong>{{ latest_change.growth() | signed(currency) }}</strong>{% if changes[0].is_uncertain(last_statement) %} <a href="#changes">may be off</a>{% endif %}</p>
+    {% endif %}
   </article>
   {% endif %}
   <article class="tile">
     <h2>{{ goal.percent }}% a year</h2>
     <p class="figure">{{ goal.income(latest.total) | money(currency) }}</p>
-    <p class="muted">{% if goal.minimum %}{{ "%.0f" | format(goal.income(latest.total) / goal.minimum * 100) }}% of your yearly minimum of {{ goal.minimum | money(currency) }}. {% endif %}<a href="#yearly">Change</a></p>
+    <p class="muted">{% if minimum and minimum > 0 %}{{ "%.0f" | format(goal.income(latest.total) / minimum * 100) }}% of the {{ minimum | money(currency) }} a year you {% if needed %}spend on {{ needed | join(" and ") | lower }}{% else %}need{% endif %}. {% endif %}<a href="/investments/yearly">Yearly needs</a></p>
   </article>
   {% for title, amounts in splits.items() if amounts %}
   <article class="tile">
@@ -49,7 +54,38 @@
 {% if everything and has_earlier %}<p class="muted">Earlier totals are not in this view, because they left some holdings out.</p>{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}{% endif %}
 {% endif %}
+{% if changes %}
+<h2 id="changes">Why the total changed</h2>
+<div class="scroll">
+<table class="wide">
+  <thead><tr><th>Period</th><th class="number">Change</th><th class="number">Kept in accounts</th><th class="number">Moved into investments</th><th class="number">Added from elsewhere</th><th class="number">Growth</th><th class="number">Growth rate</th></tr></thead>
+  <tbody>
+  {% for item in changes %}
+  {% set change = item.change %}
+  <tr>
+    <td>{{ change.since }} to {{ change.until }}</td>
+    <td class="number">{{ change.total | signed(currency) }}</td>
+    <td class="number">{{ change.everyday | signed(currency) }}</td>
+    <td class="number">{{ change.moved | signed(currency) }}</td>
+    <td class="number">{{ change.elsewhere | signed(currency) }}</td>
+    <td class="number"><strong>{{ change.growth() | signed(currency) }}</strong></td>
+    <td class="number">{% if change.growth_percent() is not none %}{{ "%+.1f" | format(change.growth_percent()) | replace("-", "−") }}%{% endif %}</td>
+  </tr>
+  {% if item.is_uncertain(last_statement) %}
+  <tr><td class="muted" colspan="7">
+    {% if change.new %}New: {{ change.new | join(", ") }}. If your bank accounts did not pay for it, <a href="/investments/snapshot?day={{ change.until }}">say what was added from elsewhere</a>.{% endif %}
+    {% if last_statement < change.until %}Statements end on {{ last_statement }}, so later moves are in growth.{% endif %}
+    {% if item.unsorted_count %}{{ item.unsorted_count }} <a href="/review">not sorted yet</a>, so moves may be missing.{% endif %}
+  </td></tr>
+  {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Moved into investments comes from your statements. Growth is everything you did not add: markets, interest, fees and exchange rates.</p>
+{% endif %}
 {% if holdings %}
+<h2>Holdings</h2>
 <div class="scroll">
 <table class="wide">
   <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Details</th>{% if snapshots | length > 1 %}<th class="number">Change</th>{% endif %}{% for snapshot in snapshots %}<th class="number"><a href="/investments/snapshot?day={{ snapshot.date }}">{{ snapshot.date }}</a></th>{% endfor %}</tr></thead>
@@ -71,14 +107,5 @@
   </tbody>
 </table>
 </div>
-{% endif %}
-{% if points %}
-<h2 id="yearly">Yearly share</h2>
-<p class="muted">What taking out this share of the total would give you in a year, next to the least you need.</p>
-<form class="toolbar" method="post" action="/investments/yearly">
-  <label>Share, % <input class="short" name="percent" inputmode="decimal" value="{{ goal.percent }}" required></label>
-  <label>Yearly minimum, {{ currency }} <input class="amount" name="minimum" inputmode="decimal" maxlength="12" value="{{ "%.2f" | format(goal.minimum / 100) if goal.minimum else "" }}"></label>
-  <button>Save</button>
-</form>
 {% endif %}
 {% endblock %}

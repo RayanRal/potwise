@@ -157,6 +157,15 @@ CREATE TABLE yearly_goal (
 INSERT INTO yearly_goal VALUES (1, '4', NULL);
 """
 
+_GROWTH_TABLES = """
+ALTER TABLE snapshot_amounts ADD COLUMN added_minor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE yearly_goal ADD COLUMN from_spending INTEGER NOT NULL DEFAULT 1;
+UPDATE yearly_goal SET from_spending = minimum_minor IS NULL;
+CREATE TABLE needed_buckets (
+    bucket_id INTEGER PRIMARY KEY REFERENCES buckets(id)
+);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
     _LEDGER_TABLES,
@@ -165,6 +174,7 @@ _MIGRATIONS = (
     _PERIOD_TABLES,
     _INVESTMENT_TABLES,
     _TOTALS_TABLES,
+    _GROWTH_TABLES,
 )
 
 

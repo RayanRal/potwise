@@ -7,7 +7,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.database import PotwiseError, atomic
-from app.investments.holdings import CREDIT, CURRENT, holdings
+from app.investments.holdings import CREDIT, CURRENT, EVERYDAY, holdings
 
 _EARLIEST = date(2000, 1, 1)
 
@@ -21,6 +21,9 @@ class Snapshot:
     """The same amounts in the currency that reports use."""
     rates: Mapping[str, Decimal]
     """What one unit of each foreign currency was worth."""
+    added: Mapping[int, int]
+    """Money put into an investment since the snapshot before, other than from the bank
+    accounts, in its own currency. Only what the user typed in."""
 
     def total(self, counted: Collection[int]) -> int:
         """The value of these holdings together."""
@@ -38,8 +41,9 @@ def snapshots(connection: sqlite3.Connection) -> list[Snapshot]:
             )
         }
         rows = connection.execute(
-            "SELECT s.holding_id, s.amount_minor, h.currency FROM snapshot_amounts s "
-            "JOIN holdings h ON h.id = s.holding_id WHERE s.snapshot_id = ?",
+            "SELECT s.holding_id, s.amount_minor, s.added_minor, h.currency "
+            "FROM snapshot_amounts s JOIN holdings h ON h.id = s.holding_id "
+            "WHERE s.snapshot_id = ?",
             (saved["id"],),
         ).fetchall()
         found.append(
@@ -47,10 +51,11 @@ def snapshots(connection: sqlite3.Connection) -> list[Snapshot]:
                 date.fromisoformat(saved["date"]),
                 {row["holding_id"]: row["amount_minor"] for row in rows},
                 {
-                    row["holding_id"]: _convert(row["amount_minor"], rates.get(row["currency"]))
+                    row["holding_id"]: convert(row["amount_minor"], rates.get(row["currency"]))
                     for row in rows
                 },
                 rates,
+                {row["holding_id"]: row["added_minor"] for row in rows if row["added_minor"]},
             )
         )
     return found
@@ -63,9 +68,11 @@ def save_snapshot(
     rates: Mapping[str, Decimal],
     base_currency: str,
     replaces: date | None = None,
+    added: Mapping[int, int] | None = None,
 ) -> None:
     """Save the amounts for a day. To correct a snapshot, give its old date as `replaces`."""
     check_day(day)
+    added = added or {}
     if not amounts:
         raise PotwiseError("a snapshot needs at least one amount")
     held = {item.id: item.holding for item in holdings(connection)}
@@ -77,6 +84,10 @@ def save_snapshot(
             raise PotwiseError(f"{holding.label()}: enter what you owe with a minus, like -250")
         if holding.kind not in (CREDIT, CURRENT) and amount < 0:
             raise PotwiseError(f"{holding.label()}: the amount cannot be negative")
+    if added.keys() - amounts.keys():
+        raise PotwiseError("money can only be added to something with an amount")
+    if any(held[holding_id].kind in EVERYDAY for holding_id in added):
+        raise PotwiseError("added money is only for investments; accounts work it out themselves")
     needed = {held[holding_id].currency for holding_id in amounts} - {base_currency}
     for currency in sorted(needed):
         if rates.get(currency, Decimal(0)) <= 0:
@@ -95,8 +106,12 @@ def save_snapshot(
             [(snapshot_id, currency, str(rates[currency])) for currency in sorted(needed)],
         )
         connection.executemany(
-            "INSERT INTO snapshot_amounts (snapshot_id, holding_id, amount_minor) VALUES (?, ?, ?)",
-            [(snapshot_id, holding, amount) for holding, amount in amounts.items()],
+            "INSERT INTO snapshot_amounts (snapshot_id, holding_id, amount_minor, added_minor) "
+            "VALUES (?, ?, ?, ?)",
+            [
+                (snapshot_id, holding, amount, added.get(holding, 0))
+                for holding, amount in amounts.items()
+            ],
         )
 
 
@@ -116,7 +131,7 @@ def delete_snapshot(connection: sqlite3.Connection, day: date) -> None:
         connection.execute("DELETE FROM snapshots WHERE date = ?", (str(day),))
 
 
-def _convert(amount: int, rate: Decimal | None) -> int:
+def convert(amount: int, rate: Decimal | None) -> int:
     if rate is None:
         return amount
     return int((amount * rate).to_integral_value(ROUND_HALF_UP))

@@ -15,6 +15,7 @@ from app.investments import (
     change_holding,
     delete_holding,
     earlier_totals,
+    explain_change,
     holdings,
     progress,
     save_snapshot,
@@ -170,3 +171,34 @@ def test_snapshots_saved_by_the_first_version_survive_the_upgrade(
     assert [item.holding for item in holdings(upgraded)] == [Holding("A", "Shares", "GBP")]
     assert snapshots(upgraded)[0].amounts == {1: 500}
     upgraded.close()
+
+
+def test_exchange_rates_are_growth_and_uncounted_holdings_are_ignored(
+    database: sqlite3.Connection,
+) -> None:
+    add_holding(database, Holding("Mono", "Current", "USD"))
+    add_holding(database, STOCK)
+    add_holding(database, Holding("Work", "Pension", "GBP", counts=False))
+    save_snapshot(database, DAY, {1: 1000, 2: 1000, 3: 700}, {"USD": Decimal("0.5")}, "GBP")
+    amounts, rate = {1: 1200, 2: 1000, 3: 900}, {"USD": Decimal("0.6")}
+    save_snapshot(database, date(2026, 2, 28), amounts, rate, "GBP")
+    after, before = snapshots(database)
+
+    change = explain_change(before, after, holdings(database), {1, 2}, moved=0)
+
+    assert (change.total, change.added(), change.growth()) == (320, 120, 200)
+
+
+def test_a_new_investment_is_pointed_out_and_a_sold_one_is_no_loss(
+    database: sqlite3.Connection,
+) -> None:
+    add_holding(database, DEPOSIT)
+    add_holding(database, replace(DEPOSIT, company="Other bank"))
+    save_snapshot(database, DAY, {1: 1000}, {}, "GBP")
+    save_snapshot(database, date(2026, 2, 28), {2: 400}, {}, "GBP")
+    after, before = snapshots(database)
+
+    # £10 came back to the bank and £4 went out to the new one.
+    change = explain_change(before, after, holdings(database), {1, 2}, moved=-600)
+
+    assert (change.total, change.growth(), change.new) == (-600, 0, ("Other bank",))

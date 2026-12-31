@@ -25,6 +25,10 @@ class YearlyGoal:
 
     percent: Decimal
     minimum: int | None
+    """The user's own number, used unless the need is worked out from spending."""
+    from_spending: bool = True
+    buckets: tuple[str, ...] = ()
+    """Spending buckets that are needs. Empty until the user chooses."""
 
     def income(self, total: int) -> int:
         return int((total * self.percent / 100).to_integral_value(ROUND_HALF_UP))
@@ -90,8 +94,16 @@ def delete_earlier_total(connection: sqlite3.Connection, day: date) -> None:
 
 
 def yearly_goal(connection: sqlite3.Connection) -> YearlyGoal:
-    row = connection.execute("SELECT percent, minimum_minor FROM yearly_goal").fetchone()
-    return YearlyGoal(Decimal(row["percent"]), row["minimum_minor"])
+    row = connection.execute("SELECT * FROM yearly_goal").fetchone()
+    names = connection.execute(
+        "SELECT b.name FROM needed_buckets n JOIN buckets b ON b.id = n.bucket_id ORDER BY b.id"
+    )
+    return YearlyGoal(
+        Decimal(row["percent"]),
+        row["minimum_minor"],
+        bool(row["from_spending"]),
+        tuple(name for (name,) in names),
+    )
 
 
 def set_yearly_goal(connection: sqlite3.Connection, goal: YearlyGoal) -> None:
@@ -99,9 +111,24 @@ def set_yearly_goal(connection: sqlite3.Connection, goal: YearlyGoal) -> None:
         raise PotwiseError("the yearly share must be above 0 and at most 100 percent")
     if goal.minimum is not None and goal.minimum <= 0:
         raise PotwiseError("the yearly minimum must be more than zero")
-    connection.execute(
-        "UPDATE yearly_goal SET percent = ?, minimum_minor = ?", (str(goal.percent), goal.minimum)
-    )
+    if goal.from_spending and not goal.buckets:
+        raise PotwiseError("choose at least one kind of spending")
+    if not goal.from_spending and goal.minimum is None:
+        raise PotwiseError("your own number is missing")
+    with atomic(connection):
+        connection.execute(
+            "UPDATE yearly_goal SET percent = ?, minimum_minor = ?, from_spending = ?",
+            (str(goal.percent), goal.minimum, goal.from_spending),
+        )
+        connection.execute("DELETE FROM needed_buckets")
+        for name in goal.buckets:
+            saved = connection.execute(
+                "INSERT INTO needed_buckets SELECT id FROM buckets "
+                "WHERE name = ? AND kind = 'spending'",
+                (name,),
+            )
+            if saved.rowcount == 0:
+                raise PotwiseError(f"there is no spending bucket called {name!r}")
 
 
 def _day(text: str) -> date:

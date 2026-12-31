@@ -1,6 +1,8 @@
 """The investments pages: holdings, dated snapshots and how they progress."""
 
-from collections.abc import Callable, Sequence
+import sqlite3
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
@@ -8,11 +10,14 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import Response
 
+from app.classify import buckets as all_buckets
 from app.database import PotwiseError
 from app.investments import (
+    EVERYDAY,
     KINDS,
     PENSION,
     RISKS,
+    Change,
     Holding,
     SavedHolding,
     Snapshot,
@@ -24,6 +29,7 @@ from app.investments import (
     delete_holding,
     delete_snapshot,
     earlier_totals,
+    explain_change,
     holdings,
     progress,
     save_snapshot,
@@ -31,7 +37,7 @@ from app.investments import (
     snapshots,
     yearly_goal,
 )
-from app.reports import report_currency
+from app.reports import money_saved, report_currency, statement_dates, yearly_spending
 from app.web.chart import line_chart
 from app.web.common import Database, go, minor_units, render
 
@@ -45,6 +51,10 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
     earlier = earlier_totals(connection)
     counted = [item for item in held if everything or item.holding.counts]
     points = progress(held, saved, earlier, everything)
+    goal = yearly_goal(connection)
+    spending = yearly_spending(connection) if goal.from_spending else None
+    needed = _needed_buckets(connection, goal)
+    changes = _changes(connection, held, saved, {item.id for item in counted})
     # The splits describe the latest total, so an earlier total typed in later has none.
     latest = saved[0] if saved and points and saved[0].date == points[-1].date else None
     return render(
@@ -58,7 +68,11 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
             "everything": everything,
             "has_earlier": bool(earlier),
             "points": points,
-            "goal": yearly_goal(connection),
+            "goal": goal,
+            "minimum": spending.needed(needed) if spending else goal.minimum,
+            "needed": needed if spending else (),
+            "changes": changes,
+            "last_statement": (statement_dates(connection) or (None, None))[1],
             "currency": report_currency(connection),
             "today": date.today(),
             "chart": line_chart([(point.date, point.total) for point in points]),
@@ -70,13 +84,36 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
     )
 
 
+@router.get("/yearly")
+def yearly_page(request: Request, connection: Database) -> Response:
+    goal = yearly_goal(connection)
+    return render(
+        request,
+        "yearly.html",
+        {
+            "goal": goal,
+            "needed": _needed_buckets(connection, goal),
+            "buckets": _spending_buckets(connection),
+            "spending": yearly_spending(connection),
+            "currency": report_currency(connection),
+        },
+    )
+
+
 @router.post("/yearly")
 def save_yearly(
     connection: Database,
     percent: Annotated[str, Form()],
+    source: Annotated[str, Form()],
     minimum: Annotated[str, Form()] = "",
+    buckets: Annotated[list[str] | None, Form()] = None,
 ) -> Response:
-    goal = YearlyGoal(_number(percent), minor_units(minimum) if minimum.strip() else None)
+    goal = YearlyGoal(
+        _number(percent),
+        minor_units(minimum) if minimum.strip() else None,
+        source == "spending",
+        tuple(buckets or ()),
+    )
     set_yearly_goal(connection, goal)
     return go("/investments")
 
@@ -177,6 +214,7 @@ def snapshot_page(request: Request, connection: Database, day: date | None = Non
             "editing": editing,
             "start": start,
             "currency": base,
+            "everyday": EVERYDAY,
             "foreign": sorted({item.holding.currency for item in held} - {base}),
             "today": date.today(),
         },
@@ -189,6 +227,11 @@ async def store_snapshot(request: Request, connection: Database) -> Response:
     held = holdings(connection)
     amounts = {
         item.id: minor_units(text) for item in held if (text := form.get(f"amount_{item.id}"))
+    }
+    added = {
+        item.id: amount
+        for item in held
+        if (text := form.get(f"added_{item.id}")) and (amount := minor_units(text))
     }
     rates = {
         currency: _number(text)
@@ -203,6 +246,7 @@ async def store_snapshot(request: Request, connection: Database) -> Response:
         rates,
         report_currency(connection),
         _day(replaces) if replaces else None,
+        added,
     )
     return go("/investments")
 
@@ -211,6 +255,46 @@ async def store_snapshot(request: Request, connection: Database) -> Response:
 def remove_snapshot(connection: Database, day: Annotated[date, Form()]) -> Response:
     delete_snapshot(connection, day)
     return go("/investments")
+
+
+@dataclass(frozen=True, slots=True)
+class _Explained:
+    change: Change
+    unsorted_count: int
+
+    def is_uncertain(self, last_statement: date) -> bool:
+        """Whether some of the growth may really be money the user moved."""
+        return bool(self.change.new or self.unsorted_count or last_statement < self.change.until)
+
+
+def _changes(
+    connection: sqlite3.Connection,
+    held: list[SavedHolding],
+    saved: list[Snapshot],
+    counted: Collection[int],
+) -> list[_Explained]:
+    """Each change the statements can explain, newest first.
+
+    That needs statements from the whole time since the snapshot before. They may stop a
+    little short of the newest snapshot, which the page then points out.
+    """
+    dates = statement_dates(connection)
+    explained = []
+    for after, before in zip(saved, saved[1:], strict=False):
+        if dates and dates[0] <= before.date < dates[1]:
+            money = money_saved(connection, before.date, after.date)
+            change = explain_change(before, after, held, counted, money.amount)
+            explained.append(_Explained(change, money.unsorted_count))
+    return explained
+
+
+def _spending_buckets(connection: sqlite3.Connection) -> list[str]:
+    return [bucket.name for bucket in all_buckets(connection) if bucket.kind == "spending"]
+
+
+def _needed_buckets(connection: sqlite3.Connection, goal: YearlyGoal) -> tuple[str, ...]:
+    """What the user chose, or the first spending bucket, which is essentials by default."""
+    return goal.buckets or tuple(_spending_buckets(connection)[:1])
 
 
 def _split(
