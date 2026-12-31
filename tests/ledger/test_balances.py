@@ -6,7 +6,7 @@ import pytest
 
 from app.database import PotwiseError
 from app.importers import Statement, Transaction
-from app.ledger import account_balances, import_statements, set_balance
+from app.ledger import account_balances, balances_on, import_statements, set_balance
 from tests.conftest import Save
 
 
@@ -28,6 +28,22 @@ def test_later_transactions_are_added_to_a_known_balance(
     assert bank(database) == (9850, "2026-01-07")
     with pytest.raises(PotwiseError, match="future"):
         set_balance(database, 1, date.today() + timedelta(days=1), 0)
+
+
+def test_past_balances_undo_or_add_what_happened_in_between(
+    database: sqlite3.Connection, save: Save
+) -> None:
+    save(
+        ("2026-01-05", "-10.00", "Cafe"),
+        ("2026-01-08", "-20.00", "Cafe"),
+        ("2026-01-12", "-40.00", "Cafe"),
+    )
+    assert balances_on(database, date(2026, 1, 8)) == {}
+    set_balance(database, 1, date(2026, 1, 8), 10000)
+
+    found = [balances_on(database, date(2026, 1, day)).get(1) for day in (4, 5, 7, 8, 11, 12)]
+
+    assert found == [None, 12000, 12000, 10000, 10000, 6000]
 
 
 def test_statement_balance_counts_only_when_it_is_newer(database: sqlite3.Connection) -> None:

@@ -1,6 +1,6 @@
 """The saved record of every account's transactions."""
 
-from app.ledger.balances import AccountBalance, account_balances, set_balance
+from app.ledger.balances import AccountBalance, account_balances, balances_on, set_balance
 from app.ledger.store import (
     ImportResult,
     NewNumberError,
@@ -29,6 +29,7 @@ __all__ = [
     "Transfer",
     "UnknownAccountError",
     "account_balances",
+    "balances_on",
     "account_of",
     "add_account",
     "import_statements",

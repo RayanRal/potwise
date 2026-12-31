@@ -81,6 +81,7 @@ figure svg { display: block; width: 100%; min-width: 560px; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .grid { stroke: var(--line); pointer-events: none; }
 .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.area { fill: var(--accent); opacity: 0.1; pointer-events: none; }
 .dot { fill: var(--accent); opacity: 0; pointer-events: none; }
 .column:hover .dot, .column:focus .dot { opacity: 1; }
 .axis { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -141,6 +142,12 @@ h1.month { font-size: 26px; font-weight: 700; }
 .pot h3 { margin: 0; font-size: 18px; }
 .pot p { margin: 2px 0; }
 .pot .figure { font-size: 28px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px 40px; }
+.columns h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.columns p { margin: 6px 0; }
+.columns .balance { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
 @media (max-width: 700px) {
   .changes a { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; font-size: 14px; }
   .changes .number .muted { display: none; }

@@ -38,6 +38,23 @@ def account_balances(connection: sqlite3.Connection) -> list[AccountBalance]:
     ]
 
 
+def balances_on(connection: sqlite3.Connection, day: date) -> dict[int, int]:
+    """What was in each account at the end of a day, by account ID.
+
+    Accounts without a known balance, or whose statements start later, are absent.
+    """
+    rows = connection.execute(
+        "SELECT a.id, a.balance_minor + coalesce(sum(CASE "
+        "WHEN t.date > a.balance_date AND t.date <= :day THEN t.amount_minor "
+        "WHEN t.date <= a.balance_date AND t.date > :day THEN -t.amount_minor END), 0) "
+        "FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id "
+        "WHERE a.balance_date IS NOT NULL "
+        "GROUP BY a.id HAVING min(a.balance_date, coalesce(min(t.date), a.balance_date)) <= :day",
+        {"day": str(day)},
+    )
+    return {account: amount for account, amount in rows}
+
+
 def set_balance(connection: sqlite3.Connection, account_id: int, day: date, amount: int) -> None:
     """Say what was in the account at the end of a day, replacing what was known before."""
     if day > date.today():

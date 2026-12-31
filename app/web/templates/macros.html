@@ -67,6 +67,7 @@
     <text class="axis" x="68" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.amount | money(currency) }}</text>
     {% endfor %}
     {% for x, label in chart.months %}<text class="axis" x="{{ x }}" y="252" text-anchor="middle">{{ label }}</text>{% endfor %}
+    <path class="area" d="{{ chart.path }}V232H{{ chart.points[0].x }}Z"/>
     <path class="line" d="{{ chart.path }}"/>
   </svg></div>
   <div class="tooltip" hidden></div>

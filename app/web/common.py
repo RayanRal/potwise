@@ -35,6 +35,12 @@ def month_name(month: str, style: str = "%B %Y") -> str:
     return date.fromisoformat(f"{month}-01").strftime(style)
 
 
+def short_day(day: date) -> str:
+    """Such as "3 Dec", with the year unless it is this one."""
+    return f"{day.day} {day:%b}" if day.year == date.today().year else f"{day.day} {day:%b %Y}"
+
+
+templates.env.filters["day"] = short_day
 templates.env.filters["money"] = money
 templates.env.filters["signed"] = signed_money
 templates.env.filters["month"] = month_name

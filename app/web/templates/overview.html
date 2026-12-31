@@ -1,33 +1,44 @@
 {% extends "base.html" %}
+{% import "macros.html" as ui %}
 {% block title %}Overview{% endblock %}
 {% block main %}
-<h1>Overview</h1>
-<section class="tiles">
-  <article class="tile">
-    <h2>Total</h2>
-    <p class="figure">{{ total | money(currency) }}</p>
-    {% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
-    {% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
-  </article>
-</section>
-<div class="scroll">
-<table>
-  <thead><tr><th>Name</th><th class="number">Now</th><th>Updated</th></tr></thead>
+<h1 class="finding">{{ title }}</h1>
+{% if text %}<p class="lead">{{ text }}</p>{% endif %}
+{% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
+{% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
+{% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}
+{% else %}<p class="notice">A chart of your total appears here once there are two dates to compare. Take another <a href="/investments">snapshot</a> in a month or so, or <a href="/investments/earlier">paste earlier totals</a> from a spreadsheet now.</p>
+{% endif %}
+<div class="columns">
   {% for title, (lines, subtotal) in groups.items() if lines %}
-  <tbody>
-    <tr class="group"><th>{{ title }}</th><td class="number">{{ subtotal | money(currency) }}</td><td></td></tr>
+  <section>
+    <h2>{{ title }} <span class="number">{{ subtotal | money(currency) }}</span></h2>
     {% for line in lines %}
-    <tr>
-      <td><a href="{{ line.link }}">{{ line.name }}</a>{% if line.kind %} <span class="muted">{{ line.kind }}</span>{% endif %}{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</td>
-      <td class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}{{ line.amount | money(line.currency, True) }}{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</td>
-      <td class="date">{{ line.updated or "" }}</td>
-    </tr>
+    <p class="balance">
+      <span class="pattern"><a href="{{ line.link }}">{{ line.name }}</a>{% if line.kind %} <span class="muted">{{ line.kind }}</span>{% endif %}{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</span>
+      <span class="muted date">{{ line.updated | day if line.updated }}</span>
+      <span class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}<strong>{{ line.amount | money(line.currency, True) }}</strong>{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</span>
+    </p>
     {% endfor %}
-  </tbody>
+  </section>
   {% endfor %}
-</table>
 </div>
 {% if not groups["Investments and savings"] %}
 <p class="muted">Savings and investments show up here after your first snapshot. <a href="/investments">Go to Investments</a></p>
+{% endif %}
+{% if latest %}
+<h2>{{ latest.month | month }}</h2>
+<p>{{ latest.title }} <a href="/month">See the month</a></p>
+<div class="columns">
+  {% for pot in latest.pots %}
+  {% set bucket = pot.bucket %}
+  {% set taken_out = bucket.kind == "saving" and bucket.amount < 0 %}
+  <section>
+    <p><strong>{{ bucket.name }}</strong> <span class="muted">{% if taken_out %}{{ -bucket.amount | money(latest.currency) }} taken out{% else %}{{ bucket.amount | money(latest.currency) }} of {{ pot.limit | money(latest.currency) }}{% endif %}</span></p>
+    <div class="bar"><i class="series-{{ loop.index0 % 8 }}" style="width: {{ [[bucket.amount / pot.limit * 100, 0] | max, 100] | min if pot.limit > 0 else 0 }}%"></i></div>
+    {% if not taken_out %}<p class="muted">{{ pot.room | abs | money(latest.currency) }} {% if bucket.kind == "spending" %}{{ "left" if pot.room >= 0 else "over" }}{% else %}{{ "still to go" if pot.room > 0 else "above goal" }}{% endif %}{% if bucket.planned %}, with {{ bucket.planned | money(latest.currency) }} still to pay taken off{% endif %}</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
 {% endif %}
 {% endblock %}
