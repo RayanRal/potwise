@@ -19,10 +19,11 @@
   <tbody class="folded">
     <tr class="group"><th>{{ ui.fold(bucket.name) }}</th>{% for report in reports %}<td class="number">{{ report.buckets[place].amount | money(total.currency) }}</td>{% endfor %}<td class="number">{{ bucket.amount | money(total.currency) }}</td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(bucket.amount / total.salary * 100) }}%{% endif %}</td></tr>
     {% for line in bucket.categories %}
-    <tr><td>{{ line.name }}</td>{% for month in months %}{% set amount = amounts[loop.index0].get(line.name) %}<td class="number">{% if amount is not none %}<a href="/transactions?{{ query(month=month, category=line.name) }}">{{ amount | money(total.currency) }}</a>{% endif %}</td>{% endfor %}<td class="number">{{ line.amount | money(total.currency) }}</td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(line.amount / total.salary * 100) }}%{% endif %}</td></tr>
+    <tr><td>{{ line.name }}</td>{% for month in months %}{% set amount = amounts[loop.index0].get(line.name) %}<td class="number">{% if amount is not none %}<a href="/transactions?{{ query(month=month, category=line.name) }}">{{ amount | money(total.currency) }}</a>{% endif %}</td>{% endfor %}<td class="number"><a href="/transactions?{{ query(year=year, category=line.name) }}">{{ line.amount | money(total.currency) }}</a></td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(line.amount / total.salary * 100) }}%{% endif %}</td></tr>
     {% endfor %}
   </tbody>
   {% endfor %}
 </table>
 </div>
+<p><a href="/transactions?{{ query(year=year) }}">All transactions in {{ year }}</a></p>
 {% endblock %}

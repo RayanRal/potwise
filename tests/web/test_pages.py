@@ -129,7 +129,7 @@ def test_tax_is_spread_from_its_own_page_and_can_be_put_back(browser: TestClient
     page = browser.get("/month").text
     assert "−£300" in page and "spread over 3 months" in page
     assert "£1,700" in page and "hidden" not in page  # £2,000 less a third of £900
-    assert "covers Nov 2025 to Jan 2026" in browser.get("/transactions").text
+    assert "covers Nov 2025 to Jan 2026" in browser.get("/transactions?year=2026").text
     assert "HMRC" in browser.get("/transactions?month=2025-12&category=Income+tax").text
     assert "HMRC" not in browser.get("/transactions?month=2025-12").text
 
@@ -172,6 +172,20 @@ def test_problems_are_explained(browser: TestClient) -> None:
 
     assert response.status_code == 400
     assert "does not match" in response.text
+
+
+@pytest.mark.usefixtures("january")
+def test_transactions_are_listed_for_one_month_or_year(browser: TestClient, save: Save) -> None:
+    save(("2025-12-05", "-5.00", "Bakery"))
+
+    december = browser.get("/transactions?month=2025-12").text
+    assert "1 found" in december and "Bakery" in december
+    year = browser.get("/transactions?year=2026").text
+    assert "5 found" in year and "Bakery" not in year
+    assert "/transactions?month=2026-01" in browser.get("/month").text
+    assert "/transactions?year=2026" in browser.get("/year").text
+    assert browser.get("/transactions", follow_redirects=False).headers["location"] == "/month"
+    assert browser.get("/transactions?month=soon").status_code == 404
 
 
 @pytest.mark.usefixtures("january")

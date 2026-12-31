@@ -129,8 +129,21 @@ def year_page(
 
 @router.get("/transactions")
 def transactions_page(
-    request: Request, connection: Database, month: str = "", category: str = "", text: str = ""
+    request: Request,
+    connection: Database,
+    month: str = "",
+    year: str = "",
+    category: str = "",
+    text: str = "",
 ) -> Response:
+    """Everything in one month or one year."""
+    if not month and not year:
+        return go("/month")
+    first, last = (month, month) if month else (f"{year}-01", f"{year}-12")
+    try:
+        date.fromisoformat(f"{first}-01")
+    except ValueError as error:
+        raise HTTPException(404, "There is no such month or year.") from error
     rows = connection.execute(
         "SELECT t.*, a.name AS account, a.currency, c.name AS category, k.one_off, "  # noqa: S608
         f"t.id IN ({_TRANSFERS}) AS is_transfer, v.first_month, v.last_month "
@@ -138,15 +151,15 @@ def transactions_page(
         "LEFT JOIN classifications k ON k.transaction_id = t.id "
         "LEFT JOIN categories c ON c.id = k.category_id "
         f"LEFT JOIN covered_periods v ON v.transaction_id = t.id AND t.id IN ({SPREAD_IDS}) "
-        # A category's list for a month also has what is only partly counted in that month.
-        "WHERE (:month = '' OR substr(t.date, 1, 7) = :month "
-        "OR (:category != '' AND :month BETWEEN v.first_month AND v.last_month)) "
+        # A category's list also has what is only partly counted in this period.
+        "WHERE (substr(t.date, 1, 7) BETWEEN :first AND :last "
+        "OR (:category != '' AND v.first_month <= :last AND v.last_month >= :first)) "
         f"AND (:category = '' OR ((c.name = :category OR t.id IN "
         "(SELECT s.transaction_id FROM split_parts s JOIN categories d ON d.id = s.category_id "
         f"WHERE d.name = :category)) AND t.id NOT IN ({_TRANSFERS}))) "
         "AND (:text = '' OR instr(lower(t.description || ' ' || t.details), lower(:text))) "
         "ORDER BY t.date DESC, t.id",
-        {"month": month, "category": category, "text": text.strip()},
+        {"first": first, "last": last, "category": category, "text": text.strip()},
     ).fetchall()
     return render(
         request,
@@ -154,9 +167,9 @@ def transactions_page(
         {
             "rows": rows,
             "parts": parts(connection),
-            "months": available_months(connection),
             "categories": _grouped_categories(connection),
             "month": month,
+            "year": year,
             "category": category,
             "text": text,
             "here": here(request),
@@ -166,7 +179,7 @@ def transactions_page(
 
 @router.get("/transactions/{transaction_id}")
 def transaction_page(
-    request: Request, connection: Database, transaction_id: int, back: str = "/transactions"
+    request: Request, connection: Database, transaction_id: int, back: str = "/month"
 ) -> Response:
     row = connection.execute(
         "SELECT t.*, a.name AS account, a.currency, c.name AS category, k.one_off, "  # noqa: S608
@@ -209,7 +222,7 @@ def save_part(
     transaction_id: Annotated[int, Form()],
     category: Annotated[str, Form()],
     amount: Annotated[str, Form()],
-    back: Annotated[str, Form()] = "/transactions",
+    back: Annotated[str, Form()] = "/month",
 ) -> Response:
     split_off(connection, transaction_id, category, minor_units(amount))
     return go(f"/transactions/{transaction_id}?{urlencode({'back': local_path(back)})}")
@@ -220,7 +233,7 @@ def remove_part(
     connection: Database,
     transaction_id: Annotated[int, Form()],
     category: Annotated[str, Form()],
-    back: Annotated[str, Form()] = "/transactions",
+    back: Annotated[str, Form()] = "/month",
 ) -> Response:
     join_back(connection, transaction_id, category)
     return go(f"/transactions/{transaction_id}?{urlencode({'back': local_path(back)})}")
@@ -232,7 +245,7 @@ def save_period(
     transaction_id: Annotated[int, Form()],
     first_month: Annotated[str, Form()] = "",
     last_month: Annotated[str, Form()] = "",
-    back: Annotated[str, Form()] = "/transactions",
+    back: Annotated[str, Form()] = "/month",
 ) -> Response:
     if first_month or last_month:
         set_period(connection, transaction_id, first_month.strip(), last_month.strip())
@@ -276,7 +289,7 @@ def save_choice(
 def undo(
     connection: Database,
     transaction_id: Annotated[int, Form()],
-    back: Annotated[str, Form()] = "/transactions",
+    back: Annotated[str, Form()] = "/month",
 ) -> Response:
     undo_choice(connection, transaction_id)
     return go(back)

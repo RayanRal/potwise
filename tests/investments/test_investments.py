@@ -10,11 +10,9 @@ from app.database import _MIGRATIONS, PotwiseError, open_database
 from app.investments import (
     Holding,
     Point,
-    add_earlier_totals,
     add_holding,
     change_holding,
     delete_holding,
-    earlier_totals,
     explain_change,
     holdings,
     progress,
@@ -126,29 +124,15 @@ def test_only_debts_and_overdrafts_can_be_negative(database: sqlite3.Connection)
             save_snapshot(database, date(2026, 2, 1), amounts, {"USD": Decimal(1)}, "GBP")
 
 
-def test_progress_joins_earlier_totals_with_snapshots(database: sqlite3.Connection) -> None:
+def test_progress_only_has_what_counts_unless_asked(database: sqlite3.Connection) -> None:
     add_holding(database, DEPOSIT)
     add_holding(database, Holding("Work", "Pension", "GBP", counts=False))
     save_snapshot(database, DAY, {1: 100, 2: 50}, {}, "GBP")
-    text = "Date\tTotal\n01/12/2025\t£1,234\n31/01/2026\t£9\n"
-    assert add_earlier_totals(database, text) == 2
-    add_earlier_totals(database, "2025-12-01 1,235.50")  # corrects the first
 
-    held, saved, earlier = holdings(database), snapshots(database), earlier_totals(database)
+    held, saved = holdings(database), snapshots(database)
 
-    december = Point(date(2025, 12, 1), 123550)
-    assert progress(held, saved, earlier) == [december, Point(DAY, 100)]
-    assert progress(held, saved, earlier, include_all=True) == [Point(DAY, 150)]
-
-
-@pytest.mark.parametrize(
-    "bad", ["", "soon £5", "13/13/2025 £5", "01/12/2025", "01/12/2099 £5", "01/11/2025 £6"]
-)
-def test_earlier_totals_are_added_all_or_none(database: sqlite3.Connection, bad: str) -> None:
-    text = f"01/11/2025\t£5\n{bad}" if bad else ""
-    with pytest.raises(PotwiseError):
-        add_earlier_totals(database, text)
-    assert earlier_totals(database) == []
+    assert progress(held, saved) == [Point(DAY, 100)]
+    assert progress(held, saved, include_all=True) == [Point(DAY, 150)]
 
 
 def test_snapshots_saved_by_the_first_version_survive_the_upgrade(

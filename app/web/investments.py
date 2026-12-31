@@ -22,13 +22,10 @@ from app.investments import (
     SavedHolding,
     Snapshot,
     YearlyGoal,
-    add_earlier_totals,
     add_holding,
     change_holding,
-    delete_earlier_total,
     delete_holding,
     delete_snapshot,
-    earlier_totals,
     explain_change,
     holdings,
     progress,
@@ -49,14 +46,12 @@ router = APIRouter(prefix="/investments")
 def overview_page(request: Request, connection: Database, everything: bool = False) -> Response:
     held = holdings(connection)
     saved = snapshots(connection)
-    earlier = earlier_totals(connection)
     counted = [item for item in held if everything or item.holding.counts]
-    points = progress(held, saved, earlier, everything)
+    points = progress(held, saved, everything)
     goal = yearly_goal(connection)
     spending = yearly_spending(connection) if goal.from_spending else None
     needed = _needed_buckets(connection, goal)
     changes = _changes(connection, held, saved, {item.id for item in counted})
-    # The splits describe the latest total, so an earlier total typed in later has none.
     latest = saved[0] if saved and points and saved[0].date == points[-1].date else None
     return render(
         request,
@@ -67,7 +62,6 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
             "counted": {item.id for item in counted},
             "left_out": sum(not item.holding.counts for item in held),
             "everything": everything,
-            "has_earlier": bool(earlier),
             "points": points,
             "goal": goal,
             "minimum": spending.needed(needed) if spending else goal.minimum,
@@ -117,24 +111,6 @@ def save_yearly(
     )
     set_yearly_goal(connection, goal)
     return go("/investments")
-
-
-@router.get("/earlier")
-def earlier_page(request: Request, connection: Database) -> Response:
-    context = {"totals": earlier_totals(connection), "currency": report_currency(connection)}
-    return render(request, "earlier.html", context)
-
-
-@router.post("/earlier")
-def save_earlier(connection: Database, text: Annotated[str, Form()]) -> Response:
-    add_earlier_totals(connection, text)
-    return go("/investments/earlier")
-
-
-@router.post("/earlier/delete")
-def remove_earlier(connection: Database, day: Annotated[date, Form()]) -> Response:
-    delete_earlier_total(connection, day)
-    return go("/investments/earlier")
 
 
 @router.get("/holding")

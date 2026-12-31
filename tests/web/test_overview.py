@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app.investments import Holding, add_earlier_totals, add_holding, save_snapshot
+from app.investments import Holding, add_holding, save_snapshot
 from app.ledger import set_balance
 from tests.conftest import Save
 
@@ -39,12 +39,13 @@ def test_total_has_accounts_and_holdings_once(browser: TestClient, save: Save) -
 def test_total_over_time_uses_what_was_in_the_accounts_then(
     browser: TestClient, database: sqlite3.Connection, save: Save
 ) -> None:
-    today, month_ago, long_ago = (TODAY - timedelta(days=days) for days in (0, 40, 800))
+    today, month_ago, year_ago, long_ago = (
+        TODAY - timedelta(days=days) for days in (0, 40, 400, 800)
+    )
     add_holding(database, Holding("Broker", "Shares", "GBP"))
-    for day, amount in ((long_ago, 5000), (month_ago, 100000), (today, 120000)):
+    for day, amount in ((long_ago, 9000), (year_ago, 5000), (month_ago, 100000), (today, 120000)):
         save_snapshot(database, day, {1: amount}, {}, "GBP")
-    add_earlier_totals(database, f"{TODAY - timedelta(days=400)} £300")
-    save((str(TODAY - timedelta(days=90)), "-1.00", "Cafe"), (str(today), "-50.00", "Cafe"))
+    save((str(TODAY - timedelta(days=410)), "-1.00", "Cafe"), (str(today), "-50.00", "Cafe"))
     set_balance(database, 1, today, 20000)
 
     page = browser.get("/").text

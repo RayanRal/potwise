@@ -7,15 +7,16 @@
 {% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
 {% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}
-{% else %}<p class="notice">A chart of your total appears here once there are two dates to compare. Take another <a href="/investments">snapshot</a> in a month or so, or <a href="/investments/earlier">paste earlier totals</a> from a spreadsheet now.</p>
+{% else %}<p class="notice">A chart of your total appears here once there are two dates to compare. Take another <a href="/investments">snapshot</a> in a month or so.</p>
 {% endif %}
 <div class="columns">
   {% for title, (lines, subtotal) in groups.items() if lines %}
-  <section>
+  <section class="balances">
     <h2>{{ title }} <span class="number">{{ subtotal | money(currency) }}</span></h2>
     {% for line in lines %}
     <p class="balance">
-      <span class="pattern"><a href="{{ line.link }}">{{ line.name }}</a>{% if line.kind %} <span class="muted">{{ line.kind }}</span>{% endif %}{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</span>
+      <span class="pattern"><a href="{{ line.link }}">{{ line.name }}</a>{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</span>
+      <span class="kind">{{ line.kind }}</span>
       <span class="muted date">{{ line.updated | day if line.updated }}</span>
       <span class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}<strong>{{ line.amount | money(line.currency, True) }}</strong>{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</span>
     </p>

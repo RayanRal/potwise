@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Transactions{% endblock %}
+{% set period = month | month if month else year %}
+{% block title %}Transactions in {{ period }}{% endblock %}
 {% block main %}
-<h1>Transactions</h1>
+<p><a href="{% if month %}/month?{{ query(month=month) }}{% else %}/year?{{ query(year=year) }}{% endif %}">← {{ period }}</a></p>
+<h1>Transactions in {{ period }}</h1>
 <form class="toolbar" method="get">
-  <label>Month <select name="month"><option value="">All</option>{% for item in months | reverse %}<option value="{{ item }}" {% if item == month %}selected{% endif %}>{{ item | month }}</option>{% endfor %}</select></label>
+  <input type="hidden" name="{{ "month" if month else "year" }}" value="{{ month or year }}">
   <label>Category <select name="category"><option value="">All</option>{% for bucket, items in categories.items() if items %}<optgroup label="{{ bucket }}">{% for item in items %}<option {% if item.name == category %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
   <label>Text <input name="text" type="search" value="{{ text }}"></label>
   <button>Show</button>

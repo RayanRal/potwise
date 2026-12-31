@@ -6,12 +6,11 @@
   <h1>Investments</h1>
   {% if left_out %}<a class="button" href="/investments{{ "" if everything else "?everything=True" }}">{{ "Only what counts" if everything else "Include everything" }}</a>{% if not everything %}<span class="muted">{{ left_out }} left out</span>{% endif %}{% endif %}
   <span class="space"></span>
-  <a class="button" href="/investments/earlier">Earlier totals</a>
-  <a class="button" href="/investments/holding">Add holding</a>
   {% if holdings %}<a class="button primary" href="/investments/snapshot">New snapshot</a>{% endif %}
 </div>
-{% if not holdings and not points %}
+{% if not holdings %}
 <p>Add each account, deposit, fund, stock or pension once. Then every month or so, enter what they are worth.</p>
+<p><a class="button" href="/investments/holding">+ Add holding</a></p>
 {% endif %}
 {% if holdings and not snapshots %}
 <p class="notice">No amounts yet. Add a snapshot to say what these are worth.</p>
@@ -51,7 +50,6 @@
   </article>
   {% endfor %}
 </section>
-{% if everything and has_earlier %}<p class="muted">Earlier totals are not in this view, because they left some holdings out.</p>{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}{% endif %}
 {% endif %}
 {% if changes %}
@@ -101,6 +99,7 @@
     {% for snapshot in snapshots %}<td class="number">{% if item.id in snapshot.values %}{{ snapshot.values[item.id] | money(currency) }}{% endif %}</td>{% endfor %}
   </tr>
   {% endfor %}
+  <tr><td colspan="{{ 4 + snapshots | length + (snapshots | length > 1) }}"><a class="button" href="/investments/holding">+ Add holding</a></td></tr>
   {% if snapshots %}
   <tr class="group"><th colspan="4">Total</th>{% if snapshots | length > 1 %}<td class="number">{{ (snapshots[0].total(counted) - snapshots[1].total(counted)) | signed(currency) }}</td>{% endif %}{% for snapshot in snapshots %}<td class="number">{{ snapshot.total(counted) | money(currency) }}</td>{% endfor %}</tr>
   {% endif %}

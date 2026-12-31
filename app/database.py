@@ -196,6 +196,7 @@ FROM split_parts p JOIN transactions t ON t.id = p.transaction_id
 LEFT JOIN classifications k ON k.transaction_id = t.id;
 """
 
+# The table earlier_totals is no longer used.
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
     _LEDGER_TABLES,

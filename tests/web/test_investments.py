@@ -53,16 +53,16 @@ def test_pensions_are_left_out_until_everything_is_included(browser: TestClient)
     assert '<p class="figure">£1,500</p>' in browser.get("/investments").text
 
 
-def test_earlier_totals_and_the_yearly_share_work_without_holdings(browser: TestClient) -> None:
-    browser.post("/investments/earlier", data={"text": "01/04/2023\t£1,000\n01/05/2024\t£1,500"})
+@pytest.mark.usefixtures("held")
+def test_total_over_time_and_the_yearly_share(browser: TestClient) -> None:
+    browser.post("/investments/snapshot", data={"day": "2023-04-01", "amount_1": "1000"})
+    browser.post("/investments/snapshot", data={"day": "2024-05-01", "amount_1": "1500"})
     browser.post("/investments/yearly", data={"percent": "4", "source": "typed", "minimum": "120"})
 
     page = browser.get("/investments").text
 
     assert "+£500" in page and page.count('class="column"') == 2 and "Jan 2024" in page
     assert "£60" in page and "50% of the £120 a year you need" in page
-    browser.post("/investments/earlier/delete", data={"day": "2023-04-01"})
-    assert "£1,000</td>" not in browser.get("/investments/earlier").text
     assert (
         browser.post("/investments/yearly", data={"percent": "0", "source": "typed"}).status_code
         == 400
@@ -123,6 +123,7 @@ def test_a_change_is_split_into_added_money_and_growth(
     assert browser.post("/investments/snapshot", data=refused).status_code == 400
 
 
+@pytest.mark.usefixtures("held")
 def test_yearly_needs_come_from_real_spending(browser: TestClient, save: Save) -> None:
     save(
         ("2026-01-01", "-100.00", "TESCO"),
@@ -130,7 +131,7 @@ def test_yearly_needs_come_from_real_spending(browser: TestClient, save: Save) -
         ("2026-02-11", "-30.00", "ASOS"),
         ("2026-03-10", "-999.00", "TESCO"),  # March is not over
     )
-    browser.post("/investments/earlier", data={"text": "01/01/2026 £45,000"})
+    browser.post("/investments/snapshot", data={"day": "2026-01-01", "amount_1": "45000"})
 
     assert "100% of the £1,800 a year you spend on essentials" in browser.get("/investments").text
     page = browser.get("/investments/yearly").text

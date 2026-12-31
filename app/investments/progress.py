@@ -1,16 +1,14 @@
 """The total over time, and what a yearly share of it would come to."""
 
-import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.database import PotwiseError, atomic
-from app.importers.base import StatementError, parse_amount
 from app.investments.holdings import SavedHolding
-from app.investments.snapshots import Snapshot, check_day
+from app.investments.snapshots import Snapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,62 +33,12 @@ class YearlyGoal:
 
 
 def progress(
-    held: Sequence[SavedHolding],
-    saved: Sequence[Snapshot],
-    earlier: Sequence[Point],
-    include_all: bool = False,
+    held: Sequence[SavedHolding], saved: Sequence[Snapshot], include_all: bool = False
 ) -> list[Point]:
-    """Totals by date, oldest first. A snapshot replaces an earlier total of the same day.
-
-    Earlier totals say nothing about what was left out of them, so they are only
-    comparable with totals of the holdings that count.
-    """
+    """Totals of the snapshots, oldest first."""
     counted = {item.id for item in held if include_all or item.holding.counts}
-    totals = {} if include_all else {point.date: point.total for point in earlier}
-    totals |= {item.date: item.total(counted) for item in saved if item.values.keys() & counted}
+    totals = {item.date: item.total(counted) for item in saved if item.values.keys() & counted}
     return [Point(day, totals[day]) for day in sorted(totals)]
-
-
-def earlier_totals(connection: sqlite3.Connection) -> list[Point]:
-    """Totals from before the user kept snapshots here, oldest first."""
-    rows = connection.execute("SELECT date, total_minor FROM earlier_totals ORDER BY date")
-    return [Point(date.fromisoformat(row["date"]), row["total_minor"]) for row in rows]
-
-
-def add_earlier_totals(connection: sqlite3.Connection, text: str) -> int:
-    """Read lines like "01/04/2023 £171,496" copied from a spreadsheet, all or none.
-
-    A date that is already there gets the new total. Returns how many lines were read.
-    """
-    points: dict[date, int] = {}
-    lines = [line.strip() for line in text.splitlines()]
-    for number, line in enumerate(lines, start=1):
-        if not line or (number == 1 and not re.search(r"\d", line)):  # a heading
-            continue
-        day_text, _, amount_text = line.partition("\t" if "\t" in line else " ")
-        try:
-            day = _day(day_text.strip())
-            amount = parse_amount(amount_text) * 100
-        except (ValueError, StatementError) as error:
-            raise PotwiseError(
-                f"line {number}, {line!r}, is not a date like 01/04/2023 and a total"
-            ) from error
-        check_day(day)
-        if day in points:
-            raise PotwiseError(f"{day} is there twice")
-        points[day] = int(amount.to_integral_value(ROUND_HALF_UP))
-    if not points:
-        raise PotwiseError("there are no totals to add")
-    with atomic(connection):
-        connection.executemany(
-            "INSERT OR REPLACE INTO earlier_totals (date, total_minor) VALUES (?, ?)",
-            [(str(day), total) for day, total in points.items()],
-        )
-    return len(points)
-
-
-def delete_earlier_total(connection: sqlite3.Connection, day: date) -> None:
-    connection.execute("DELETE FROM earlier_totals WHERE date = ?", (str(day),))
 
 
 def yearly_goal(connection: sqlite3.Connection) -> YearlyGoal:
@@ -129,9 +77,3 @@ def set_yearly_goal(connection: sqlite3.Connection, goal: YearlyGoal) -> None:
             )
             if saved.rowcount == 0:
                 raise PotwiseError(f"there is no spending bucket called {name!r}")
-
-
-def _day(text: str) -> date:
-    if "/" in text:
-        return datetime.strptime(text, "%d/%m/%Y").date()
-    return date.fromisoformat(text)

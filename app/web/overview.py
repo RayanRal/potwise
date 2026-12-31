@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import Response
 
-from app.investments import Point, earlier_totals, holdings, snapshots
+from app.investments import Point, holdings, snapshots
 from app.ledger import account_balances, balances_on, set_balance
 from app.reports import (
     available_months,
@@ -48,7 +48,7 @@ def overview_page(request: Request, connection: Database) -> Response:
     held = _holdings(connection)
     if not accounts and not held:
         return render(request, "empty.html", {})
-    groups = {"Investments and savings": held, "Accounts and cards": accounts}
+    groups = {"Accounts and cards": accounts, "Investments and savings": held}
     lines = accounts + held
     total = _total(lines, everything=False)
     known = [line for line in lines if line.value is not None and line.updated]
@@ -96,10 +96,10 @@ def _history(
 ) -> list[Point]:
     """Totals by date up to now, oldest first.
 
-    There is one for each snapshot, together with what was in the accounts that day, and one
-    for each earlier total. A snapshot is left out if one of the accounts was not known then.
+    There is one for each snapshot, together with what was in the accounts that day. A snapshot
+    is left out if one of the accounts was not known then.
     """
-    totals = {point.date: point.total for point in earlier_totals(connection)}
+    totals: dict[date, int] = {}
     in_total = {account.id for account in accounts if account.value is not None}
     counted = {
         item.id
