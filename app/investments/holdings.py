@@ -34,6 +34,8 @@ class Holding:
     note: str = ""
     counts: bool = True
     """Whether it is part of the total. Pensions usually are not."""
+    account_id: int | None = None
+    """The imported account that this is, if any, so that it is not counted twice."""
 
     def label(self) -> str:
         return f"{self.company} · {self.name}" if self.name else self.company
@@ -61,6 +63,7 @@ def holdings(connection: sqlite3.Connection) -> list[SavedHolding]:
                 ends=date.fromisoformat(row["ends"]) if row["ends"] else None,
                 note=row["note"],
                 counts=bool(row["counts"]),
+                account_id=row["account_id"],
             ),
         )
         for row in rows
@@ -70,8 +73,8 @@ def holdings(connection: sqlite3.Connection) -> list[SavedHolding]:
 def add_holding(connection: sqlite3.Connection, holding: Holding) -> None:
     connection.execute(
         "INSERT INTO holdings "
-        "(company, kind, currency, risk, name, aer, starts, ends, note, counts) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "(company, kind, currency, risk, name, aer, starts, ends, note, counts, account_id) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         _values(_checked(holding)),
     )
 
@@ -91,7 +94,7 @@ def change_holding(connection: sqlite3.Connection, holding_id: int, holding: Hol
             )
         connection.execute(
             "UPDATE holdings SET company = ?, kind = ?, currency = ?, risk = ?, name = ?, "
-            "aer = ?, starts = ?, ends = ?, note = ?, counts = ? WHERE id = ?",
+            "aer = ?, starts = ?, ends = ?, note = ?, counts = ?, account_id = ? WHERE id = ?",
             (*_values(holding), holding_id),
         )
 
@@ -150,4 +153,5 @@ def _values(holding: Holding) -> tuple[str | int | None, ...]:
         holding.ends.isoformat() if holding.ends else None,
         holding.note,
         int(holding.counts),
+        holding.account_id,
     )

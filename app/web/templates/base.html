@@ -11,11 +11,12 @@
 <header>
   <a class="brand" href="/">Potwise</a>
   <nav>
-    {% for path, name in [("/", "Month"), ("/year", "Year"), ("/transactions", "Transactions"), ("/review", "Review"), ("/upcoming", "Upcoming"), ("/investments", "Investments"), ("/import", "Import"), ("/settings", "Settings")] %}
+    {% for path, name in [("/", "Overview"), ("/month", "Month"), ("/year", "Year"), ("/review", "Review"), ("/upcoming", "Upcoming"), ("/investments", "Investments"), ("/import", "Import"), ("/settings", "Settings")] %}
     <a href="{{ path }}" {% if request.url.path == path %}aria-current="page"{% endif %}>{{ name }}</a>
     {% endfor %}
   </nav>
 </header>
 <main>{% block main %}{% endblock %}</main>
+<footer><a href="/transactions">All transactions</a></footer>
 </body>
 </html>

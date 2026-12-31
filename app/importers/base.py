@@ -37,6 +37,8 @@ class Statement:
     account_id: str | None = None
     currency: str | None = None
     closing_balance: Decimal | None = None
+    """What is in the account; below zero when money is owed."""
+    closing_date: date | None = None
 
 
 class Importer(Protocol):

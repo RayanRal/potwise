@@ -101,3 +101,9 @@ figure svg { display: block; width: 100%; min-width: 560px; }
 .series-5 { fill: var(--s5); background: var(--s5); }
 .series-6 { fill: var(--s6); background: var(--s6); }
 .series-7 { fill: var(--s7); background: var(--s7); }
+footer { max-width: 1080px; margin: 48px auto 0; padding: 16px 24px; font-size: 13px; }
+footer a { color: var(--muted); }
+.fold { display: block; white-space: nowrap; cursor: pointer; }
+.fold input { appearance: none; width: 8px; height: 8px; margin: 0 10px 2px 2px; padding: 0; border: solid var(--muted); border-width: 0 2px 2px 0; border-radius: 0; background: none; transform: rotate(-45deg); cursor: pointer; }
+.fold input:checked { transform: rotate(45deg); }
+.folded:not(:has(.fold input:checked)) tr:not(.group) { display: none; }

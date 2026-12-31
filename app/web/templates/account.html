@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block main %}
+<p><a href="/">← Overview</a></p>
+<h1>{{ account.name }}</h1>
+<p>{% if account.amount is none %}The balance is not known, because the statements don't include it.{% else %}Balance now: <strong>{{ account.amount | money(account.currency, True) }}</strong>, last updated {{ account.updated }}.{% endif %}</p>
+<form class="stack" method="post" action="/account">
+  <input type="hidden" name="id" value="{{ account.id }}">
+  <label>Balance <input class="amount" name="amount" inputmode="text" maxlength="14" required></label>
+  <label>At the end of <input name="day" type="date" max="{{ today }}" value="{{ account.updated or today }}" required></label>
+  <button>Save</button>
+</form>
+<p class="muted">For a card, enter what you owe with a minus, like -250. Later transactions are added to it as you import them.</p>
+{% endblock %}

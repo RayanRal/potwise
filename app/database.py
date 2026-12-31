@@ -166,6 +166,13 @@ CREATE TABLE needed_buckets (
 );
 """
 
+# The last known balance of an account; later transactions are added to it.
+_BALANCE_COLUMNS = """
+ALTER TABLE accounts ADD COLUMN balance_minor INTEGER;
+ALTER TABLE accounts ADD COLUMN balance_date TEXT;
+ALTER TABLE holdings ADD COLUMN account_id INTEGER REFERENCES accounts(id);
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
     _LEDGER_TABLES,
@@ -175,6 +182,7 @@ _MIGRATIONS = (
     _INVESTMENT_TABLES,
     _TOTALS_TABLES,
     _GROWTH_TABLES,
+    _BALANCE_COLUMNS,
 )
 
 

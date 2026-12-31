@@ -100,6 +100,17 @@ def _import(
 
     if new:
         _save(connection, account["id"], statement.source, file_name, new)
+    if statement.closing_balance is not None and statement.closing_date is not None:
+        connection.execute(
+            "UPDATE accounts SET balance_minor = ?, balance_date = ? "
+            "WHERE id = ? AND coalesce(balance_date, '') <= ?",
+            (
+                _minor(statement.closing_balance),
+                str(statement.closing_date),
+                account["id"],
+                str(statement.closing_date),
+            ),
+        )
     return ImportResult(account["name"], len(new), duplicates, skipped)
 
 

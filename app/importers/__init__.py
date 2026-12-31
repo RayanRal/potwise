@@ -11,6 +11,7 @@ from app.importers.base import (
     UnsupportedFileError,
 )
 from app.importers.csv_file import AMEX_CSV, HSBC_CSV
+from app.importers.hsbc_card_pdf import HsbcCardPdfImporter
 from app.importers.ofx import OfxImporter
 from app.importers.qif import QifImporter
 from app.importers.revolut_pdf import RevolutPdfImporter
@@ -21,6 +22,7 @@ IMPORTERS: tuple[Importer, ...] = (
     AMEX_CSV,
     HSBC_CSV,
     RevolutPdfImporter(),
+    HsbcCardPdfImporter(),
 )
 
 

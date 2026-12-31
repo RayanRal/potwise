@@ -21,7 +21,17 @@ def january(database: sqlite3.Connection, save: Save) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/year", "/transactions", "/review", "/upcoming", "/investments", "/import", "/settings"],
+    [
+        "/",
+        "/month",
+        "/year",
+        "/transactions",
+        "/review",
+        "/upcoming",
+        "/investments",
+        "/import",
+        "/settings",
+    ],
 )
 def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> None:
     assert browser.get(path).status_code == 200
@@ -29,13 +39,14 @@ def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> No
 
 @pytest.mark.usefixtures("january")
 def test_month_page_shows_room_left_and_the_one_off_switch(browser: TestClient) -> None:
-    page = browser.get("/").text
+    page = browser.get("/month").text
 
     assert "January 2026" in page
-    assert "£920" in page  # 50% of £2,000, less £80
+    assert "£80\n      <small>spent</small>" in page
+    assert "£920 left" in page  # 50% of £2,000, less £80
     assert "1 not sorted yet" in page
     assert "1 hidden" in page and "Income tax" not in page
-    assert "Income tax" in browser.get("/?month=2026-01&one_offs=True").text
+    assert "Income tax" in browser.get("/month?month=2026-01&one_offs=True").text
 
 
 @pytest.mark.usefixtures("january")
@@ -45,7 +56,7 @@ def test_month_page_says_when_savings_were_used(
     add_rule(database, Rule("Savings", "Savings"))
     save(("2026-01-20", "700.00", "From Savings"))
 
-    page = browser.get("/").text
+    page = browser.get("/month").text
 
     assert "taken out" in page and "still to go" not in page
 
@@ -55,11 +66,11 @@ def test_upcoming_payment_is_taken_off_until_removed(browser: TestClient) -> Non
     payment = {"name": "Boiler", "amount": "£1,120.50", "day": "2026-01-30", "category": "Rent"}
 
     assert "£1,120.50" in browser.post("/upcoming", data=payment).text
-    page = browser.get("/").text
-    assert "Boiler" in page and "£200" in page and "over</small>" in page  # £920 less £1,120.50
+    page = browser.get("/month").text
+    assert "Boiler" in page and "£200 over" in page  # £920 less £1,120.50
 
     assert "Boiler" not in browser.post("/upcoming/remove", data={"payment_id": "1"}).text
-    assert "£920" in browser.get("/").text
+    assert "£920" in browser.get("/month").text
 
 
 @pytest.mark.usefixtures("january")
@@ -67,10 +78,10 @@ def test_later_months_open_when_something_is_planned(browser: TestClient) -> Non
     payment = {"name": "Trip", "amount": "100", "day": "2026-03-10", "category": "Travel"}
     browser.post("/upcoming", data=payment)
 
-    assert "January 2026" in browser.get("/").text  # still opens on the latest statements
-    march = browser.get("/?month=2026-03").text
+    assert "January 2026" in browser.get("/month").text  # still opens on the latest statements
+    march = browser.get("/month?month=2026-03").text
     assert "Trip" in march and "January's salary" in march
-    assert browser.get("/?month=2026-04").status_code == 404
+    assert browser.get("/month?month=2026-04").status_code == 404
 
 
 @pytest.mark.parametrize("amount", ["lots", "0", "-5", "1.234"])
@@ -89,7 +100,7 @@ def test_tax_is_spread_from_its_own_page_and_can_be_put_back(browser: TestClient
 
     browser.post("/period", data=period)
 
-    page = browser.get("/").text
+    page = browser.get("/month").text
     assert "−£300" in page and "spread over 3 months" in page
     assert "£1,700" in page and "hidden" not in page  # £2,000 less a third of £900
     assert "covers Nov 2025 to Jan 2026" in browser.get("/transactions").text
@@ -97,7 +108,7 @@ def test_tax_is_spread_from_its_own_page_and_can_be_put_back(browser: TestClient
     assert "HMRC" not in browser.get("/transactions?month=2025-12").text
 
     browser.post("/period", data={"transaction_id": "4"})
-    assert "1 hidden" in browser.get("/").text
+    assert "1 hidden" in browser.get("/month").text
     assert browser.post("/period", data=period | {"last_month": "soon"}).status_code == 400
 
 

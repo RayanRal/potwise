@@ -4,10 +4,10 @@
 {% block main %}
 <div class="toolbar">
   <h1>{{ month | month }}</h1>
-  {% if previous %}<a class="button" href="/?{{ query(month=previous, one_offs=one_offs) }}">← {{ previous | month("%b") }}</a>{% endif %}
-  {% if next %}<a class="button" href="/?{{ query(month=next, one_offs=one_offs) }}">{{ next | month("%b") }} →</a>{% endif %}
+  {% if previous %}<a class="button" href="/month?{{ query(month=previous, one_offs=one_offs) }}">← {{ previous | month("%b") }}</a>{% endif %}
+  {% if next %}<a class="button" href="/month?{{ query(month=next, one_offs=one_offs) }}">{{ next | month("%b") }} →</a>{% endif %}
   <span class="space"></span>
-  {{ ui.one_off_switch(one_offs, report.hidden_one_offs, "/?" ~ query(month=month, one_offs=not one_offs)) }}
+  {{ ui.one_off_switch(one_offs, report.hidden_one_offs, "/month?" ~ query(month=month, one_offs=not one_offs)) }}
 </div>
 {{ ui.notices(report) }}
 {% if basis %}
@@ -18,12 +18,12 @@
   <article class="tile">
     <h2>{{ bucket.name }}</h2>
     {% set taken_out = bucket.kind == "saving" and bucket.amount < 0 %}
-    <p class="figure">{{ (bucket.amount if taken_out else room) | abs | money(report.currency) }}
-      <small>{% if bucket.kind == "spending" %}{{ "left" if room >= 0 else "over" }}{% elif taken_out %}taken out{% else %}{{ "still to go" if room > 0 else "above goal" }}{% endif %}</small></p>
+    <p class="figure">{{ (bucket.amount | abs if taken_out else bucket.amount) | money(report.currency) }}
+      <small>{% if bucket.kind == "spending" %}spent{% elif taken_out %}taken out{% else %}saved{% endif %}</small></p>
     {% set scale = 100 / bucket.target_percent if bucket.target_percent else 0 %}
     {% set used = [[basis.share(bucket.amount) * scale, 0] | max, 100] | min if scale else 100 %}
     <div class="meter {{ 'over' if bucket.kind == 'spending' and room < 0 }}"><span style="width: {{ used }}%"></span>{% if bucket.planned %}<span class="planned" style="width: {{ [basis.share(bucket.planned) * scale, 100 - used] | min }}%"></span>{% endif %}</div>
-    <p class="muted">{% if taken_out %}More taken out than put in; {% else %}{{ bucket.amount | money(report.currency) }} is {{ "%.0f" | format(basis.share(bucket.amount)) }}% of salary; {% endif %}{{ "limit" if bucket.kind == "spending" else "goal" }} {{ bucket.target_percent }}%</p>
+    <p>{% if not taken_out %}{{ room | abs | money(report.currency) }} {% if bucket.kind == "spending" %}{{ "left" if room >= 0 else "over" }}{% else %}{{ "still to go" if room > 0 else "above goal" }}{% endif %}. {% endif %}<span class="muted">{{ "Limit" if bucket.kind == "spending" else "Goal" }}: {{ bucket.target_percent }}% of salary</span></p>
     {% if bucket.planned %}<p class="muted">Upcoming payments of {{ bucket.planned | money(report.currency) }} already taken off</p>{% endif %}
   </article>
   {% endfor %}
@@ -46,8 +46,8 @@
 <table>
   <thead><tr><th>Category</th><th class="number">Amount</th><th class="number">Share of salary</th></tr></thead>
   {% for bucket in report.buckets if bucket.categories %}
-  <tbody>
-    <tr class="group"><th>{{ bucket.name }}</th><td class="number">{{ bucket.amount | money(report.currency) }}</td><td class="number">{% if basis %}{{ "%.1f" | format(basis.share(bucket.amount)) }}%{% endif %}</td></tr>
+  <tbody class="folded">
+    <tr class="group"><th>{{ ui.fold(bucket.name) }}</th><td class="number">{{ bucket.amount | money(report.currency) }}</td><td class="number">{% if basis %}{{ "%.1f" | format(basis.share(bucket.amount)) }}%{% endif %}</td></tr>
     {% for line in bucket.categories %}
     <tr><td><a href="/transactions?{{ query(month=month, category=line.name) }}">{{ line.name }}</a></td><td class="number">{{ line.amount | money(report.currency) }}</td><td class="number">{% if basis %}{{ "%.1f" | format(basis.share(line.amount)) }}%{% endif %}</td></tr>
     {% endfor %}
@@ -55,6 +55,6 @@
   {% endfor %}
 </table>
 {% for item in report.spread %}
-<p class="muted">{{ item.category }} includes {{ item.share([month]) | money(report.currency) }} of <a href="/transactions/{{ item.id }}?{{ query(back="/?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.description or "a payment" }}</a>: {{ item.amount | money(report.currency) }} on {{ item.date }}, spread over {{ item.month_count() }} month{{ "s" if item.month_count() > 1 }}.</p>
+<p class="muted">{{ item.category }} includes {{ item.share([month]) | money(report.currency) }} of <a href="/transactions/{{ item.id }}?{{ query(back="/month?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.description or "a payment" }}</a>: {{ item.amount | money(report.currency) }} on {{ item.date }}, spread over {{ item.month_count() }} month{{ "s" if item.month_count() > 1 }}.</p>
 {% endfor %}
 {% endblock %}

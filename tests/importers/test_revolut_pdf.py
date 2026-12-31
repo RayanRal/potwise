@@ -85,6 +85,24 @@ def test_reads_rows_across_pages() -> None:
     assert castle.description == "Example Castle"
 
 
+def test_reads_day_first_dates_and_ignores_reverted_payments() -> None:
+    pdf = Pdf()
+    pdf.line((DATE, "Generated on the 9 Sept 2026"))
+    pdf.line((DATE, "From 1 September 2026 to 30 September 2026"))
+    pdf.summary("£100.00", "£6.05", "£0.00", "£93.95")
+    pdf.header()
+    pdf.row("7 Sept 2026", "Noodle Bar", MONEY_OUT, "£6.05", "£93.95")
+    pdf.line((DATE, "Reverted from 1 September 2026 to 30 September 2026"))
+    pdf.line((DATE, "8 Sept 2026"), (DESCRIPTION, "Taxi"), (MONEY_OUT, "£4.00"))
+    pdf.line((DESCRIPTION, "To: Taxi, London"))
+
+    [result] = read_statements(pdf.data())
+
+    [noodles] = result.transactions
+    assert (noodles.date, noodles.details) == (date(2026, 9, 7), "")
+    assert result.closing_date == date(2026, 9, 9)
+
+
 def test_rejects_a_balance_that_does_not_add_up() -> None:
     with pytest.raises(StatementError, match="does not add up on 2026-01-07"):
         read_statements(statement(second_balance="£1,000.00"))

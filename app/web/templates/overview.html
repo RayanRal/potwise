@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block main %}
+<h1>Overview</h1>
+<section class="tiles">
+  <article class="tile">
+    <h2>Total</h2>
+    <p class="figure">{{ total | money(currency) }}</p>
+    {% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
+    {% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
+  </article>
+</section>
+<div class="scroll">
+<table>
+  <thead><tr><th>Name</th><th class="number">Now</th><th>Updated</th></tr></thead>
+  {% for title, (lines, subtotal) in groups.items() if lines %}
+  <tbody>
+    <tr class="group"><th>{{ title }}</th><td class="number">{{ subtotal | money(currency) }}</td><td></td></tr>
+    {% for line in lines %}
+    <tr>
+      <td><a href="{{ line.link }}">{{ line.name }}</a>{% if line.kind %} <span class="muted">{{ line.kind }}</span>{% endif %}{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</td>
+      <td class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}{{ line.amount | money(line.currency, True) }}{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</td>
+      <td class="date">{{ line.updated or "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% if not groups["Investments and savings"] %}
+<p class="muted">Savings and investments show up here after your first snapshot. <a href="/investments">Go to Investments</a></p>
+{% endif %}
+{% endblock %}

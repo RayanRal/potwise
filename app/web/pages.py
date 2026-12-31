@@ -46,7 +46,7 @@ def show_error(request: Request, error: Exception) -> Response:
     return render(request, "error.html", {"message": str(error)}, status_code=400)
 
 
-@router.get("/")
+@router.get("/month")
 def month_page(
     request: Request, connection: Database, month: str = "", one_offs: bool = False
 ) -> Response:

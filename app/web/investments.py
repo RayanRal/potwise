@@ -37,6 +37,7 @@ from app.investments import (
     snapshots,
     yearly_goal,
 )
+from app.ledger import account_balances
 from app.reports import money_saved, report_currency, statement_dates, yearly_spending
 from app.web.chart import line_chart
 from app.web.common import Database, go, minor_units, render
@@ -149,6 +150,7 @@ def holding_page(request: Request, connection: Database, id: int | None = None) 
             "kinds": KINDS,
             "risks": RISKS,
             "currency": report_currency(connection),
+            "accounts": account_balances(connection),
             "is_used": any(id in item.amounts for item in snapshots(connection)),
         },
     )
@@ -168,6 +170,7 @@ def save_holding(
     ends: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     counts: Annotated[bool | None, Form()] = None,
+    account_id: Annotated[str, Form()] = "",
 ) -> Response:
     holding = Holding(
         company=company,
@@ -180,6 +183,7 @@ def save_holding(
         ends=_day(ends) if ends else None,
         note=note,
         counts=kind != PENSION if counts is None else counts,
+        account_id=int(account_id) if account_id.isdecimal() else None,
     )
     if id is None:
         add_holding(connection, holding)

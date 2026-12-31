@@ -16,6 +16,10 @@
 {% if not on and count %}<span class="muted">{{ count }} hidden</span>{% endif %}
 {% endmacro %}
 
+{% macro fold(name) %}
+<label class="fold"><input type="checkbox" aria-label="Show details of {{ name }}">{{ name }}</label>
+{% endmacro %}
+
 {% macro notices(report) %}
 {% if report.unsorted_count %}
 <p class="notice"><strong>{{ report.unsorted_count }} not sorted yet</strong> ({{ report.unsorted_amount | money(report.currency) }}), so not in the totals below. <a href="/review">Sort them</a></p>
