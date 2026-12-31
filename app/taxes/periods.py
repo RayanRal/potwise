@@ -20,10 +20,9 @@ CAN_SPREAD = (
     "AND t.id NOT IN (SELECT out_id FROM transfers UNION SELECT in_id FROM transfers))"
 )
 _SPREAD = (
-    "FROM covered_periods v JOIN transactions t ON t.id = v.transaction_id "
+    "FROM covered_periods v JOIN counted t ON t.id = v.transaction_id AND NOT t.is_part "
     "JOIN accounts a ON a.id = t.account_id "
-    "JOIN classifications k ON k.transaction_id = t.id "
-    "JOIN categories c ON c.id = k.category_id JOIN buckets b ON b.id = c.bucket_id "
+    "JOIN categories c ON c.id = t.category_id JOIN buckets b ON b.id = c.bucket_id "
     f"WHERE {CAN_SPREAD}"
 )
 SPREAD_IDS = f"SELECT t.id {_SPREAD}"
@@ -38,7 +37,7 @@ class SpreadTransaction:
     category_id: int
     category: str
     amount: int
-    """The whole amount in minor units, negative when paid."""
+    """The amount in minor units, without parts split off. Negative when paid."""
     first_month: str
     last_month: str
 

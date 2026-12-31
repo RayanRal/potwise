@@ -22,10 +22,12 @@ from app.classify.review import (
     undo_choice,
 )
 from app.classify.rules import Rule, SavedRule, add_rule, apply_rules, delete_rule, rules
+from app.classify.splits import Part, join_back, parts, split_off
 
 __all__ = [
     "Bucket",
     "Category",
+    "Part",
     "ReviewGroup",
     "Rule",
     "SavedRule",
@@ -39,10 +41,13 @@ __all__ = [
     "delete_rule",
     "ensure_defaults",
     "export_profile",
+    "join_back",
     "load_profile",
+    "parts",
     "review_queue",
     "rules",
     "set_target",
+    "split_off",
     "suggest_pattern",
     "undo_choice",
 ]

@@ -133,6 +133,10 @@ def test_suggests_from_what_is_sorted_but_never_applies_it(
     }
     assert sorted_as(database).count(None) == 1
 
+    # Exceptions to a rule are not learned.
+    choose(database, list(range(1, 61)), "Gifts", one_off=False)
+    assert [group.suggestion for group in review_queue(database)] == ["Groceries"]
+
 
 def suggestion_for(text: str, database: sqlite3.Connection, save: Save) -> str | None:
     save(("2026-01-03", "-1.00", text))

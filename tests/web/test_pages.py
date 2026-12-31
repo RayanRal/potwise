@@ -178,3 +178,22 @@ def test_never_redirects_to_another_site(browser: TestClient, save: Save) -> Non
     for back in ("https://example.com", "//example.com"):
         response = browser.post("/choose", data=choice | {"back": back}, follow_redirects=False)
         assert response.headers["location"] == "/"
+
+
+def test_bonus_can_be_split_off_a_salary(
+    browser: TestClient, database: sqlite3.Connection, save: Save
+) -> None:
+    add_rule(database, Rule("Example Employer", "Salary"))
+    save(
+        ("2026-02-27", "2000.00", "Example Employer"),
+        ("2026-03-31", "5000.00", "Example Employer"),
+    )
+    assert 'value="3000.00"' in browser.get("/transactions/2").text  # above February's
+
+    part = {"transaction_id": "2", "category": "Bonus", "amount": "3,000"}
+    assert "£3,000.00 is Bonus" in browser.post("/split", data=part).text
+    assert "March's salary of £2,000" in browser.get("/month?month=2026-03").text
+    listed = browser.get("/transactions?month=2026-03&category=Bonus").text
+    assert "1 found" in listed and "£3,000.00 is Bonus" in listed
+
+    assert "£3,000.00 is Bonus" not in browser.post("/split/undo", data=part).text

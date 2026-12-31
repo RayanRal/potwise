@@ -25,6 +25,27 @@
   <button class="quiet">Undo my choice and use the rules</button>
 </form>
 {% endif %}
+<h2>Split it</h2>
+<p class="muted">Count part of it in another category, such as the bonus in a salary. The rest stays where it is.</p>
+{% for part in parts %}
+<form class="toolbar" method="post" action="/split/undo">
+  <input type="hidden" name="transaction_id" value="{{ row.id }}">
+  <input type="hidden" name="category" value="{{ part.category }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <span>{{ part.amount | money(row.currency, True) }} is {{ part.category }}</span>
+  <button class="quiet" aria-label="Undo the {{ part.category }} part">Undo</button>
+</form>
+{% endfor %}
+{% set extra = row.amount_minor - usual.amount if usual and not parts else 0 %}
+<form class="toolbar" method="post" action="/split">
+  <input type="hidden" name="transaction_id" value="{{ row.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label>Amount <input class="amount" name="amount" inputmode="decimal" maxlength="14" value="{{ "%.2f" | format(extra / 100) if extra > 0 }}" required></label>
+  <label for="part">is</label>
+  {{ ui.category_select(categories, "", "part") }}
+  <button>Split</button>
+</form>
+{% if extra > 0 %}<p class="muted">The amount filled in is what's above {{ usual.month | month("%B") }}'s salary.</p>{% endif %}
 {% if row.can_spread %}
 <h2>Months it covers</h2>
 <p class="muted">Counts an equal part in each month instead of all of it on {{ row.date }}, even when one-offs are hidden. For a UK tax year, use April to March.</p>

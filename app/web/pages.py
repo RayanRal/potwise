@@ -1,8 +1,8 @@
 import sqlite3
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -16,15 +16,18 @@ from app.classify import (
     choose,
     choose_for_similar,
     delete_rule,
+    join_back,
+    parts,
     review_queue,
     rules,
     set_target,
+    split_off,
     suggest_pattern,
     undo_choice,
 )
 from app.database import PotwiseError
 from app.planning import PlannedPayment, add_payment, payments, remove_payment
-from app.reports import available_months, budget_report, report_currency, salary_basis
+from app.reports import SalaryBasis, available_months, budget_report, report_currency, salary_basis
 from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
 from app.web.chart import spending_chart
 from app.web.common import Database, go, here, local_path, minor_units, render
@@ -120,7 +123,9 @@ def transactions_page(
         # A category's list for a month also has what is only partly counted in that month.
         "WHERE (:month = '' OR substr(t.date, 1, 7) = :month "
         "OR (:category != '' AND :month BETWEEN v.first_month AND v.last_month)) "
-        f"AND (:category = '' OR (c.name = :category AND t.id NOT IN ({_TRANSFERS}))) "
+        f"AND (:category = '' OR ((c.name = :category OR t.id IN "
+        "(SELECT s.transaction_id FROM split_parts s JOIN categories d ON d.id = s.category_id "
+        f"WHERE d.name = :category)) AND t.id NOT IN ({_TRANSFERS}))) "
         "AND (:text = '' OR instr(lower(t.description || ' ' || t.details), lower(:text))) "
         "ORDER BY t.date DESC, t.id",
         {"month": month, "category": category, "text": text.strip()},
@@ -130,6 +135,7 @@ def transactions_page(
         "transactions.html",
         {
             "rows": rows,
+            "parts": parts(connection),
             "months": available_months(connection),
             "categories": _grouped_categories(connection),
             "month": month,
@@ -146,6 +152,7 @@ def transaction_page(
 ) -> Response:
     row = connection.execute(
         "SELECT t.*, a.name AS account, a.currency, c.name AS category, k.one_off, "  # noqa: S608
+        "c.is_salary, "
         "k.transaction_id IS NOT NULL AND k.rule_id IS NULL AS chosen, r.pattern AS rule, "
         f"t.id IN ({_TRANSFERS}) AS is_transfer, coalesce({CAN_SPREAD}, 0) AS can_spread, "
         "v.first_month, v.last_month "
@@ -164,11 +171,41 @@ def transaction_page(
         "transaction.html",
         {
             "row": row,
+            "parts": parts(connection).get(transaction_id, []),
+            "usual": _salary_before(connection, row["date"]) if row["is_salary"] else None,
             "pattern": suggest_pattern(row["description"]),
             "categories": _grouped_categories(connection),
             "back": local_path(back),
         },
     )
+
+
+def _salary_before(connection: sqlite3.Connection, day: str) -> SalaryBasis | None:
+    month = date.fromisoformat(day).replace(day=1) - timedelta(days=1)
+    return salary_basis(connection, f"{month:%Y-%m}")
+
+
+@router.post("/split")
+def save_part(
+    connection: Database,
+    transaction_id: Annotated[int, Form()],
+    category: Annotated[str, Form()],
+    amount: Annotated[str, Form()],
+    back: Annotated[str, Form()] = "/transactions",
+) -> Response:
+    split_off(connection, transaction_id, category, minor_units(amount))
+    return go(f"/transactions/{transaction_id}?{urlencode({'back': local_path(back)})}")
+
+
+@router.post("/split/undo")
+def remove_part(
+    connection: Database,
+    transaction_id: Annotated[int, Form()],
+    category: Annotated[str, Form()],
+    back: Annotated[str, Form()] = "/transactions",
+) -> Response:
+    join_back(connection, transaction_id, category)
+    return go(f"/transactions/{transaction_id}?{urlencode({'back': local_path(back)})}")
 
 
 @router.post("/period")

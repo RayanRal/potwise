@@ -80,7 +80,7 @@ def choose(
     with atomic(connection):
         chosen = category_id(connection, category)
         for transaction_id in transaction_ids:
-            _check_can_sort(connection, transaction_id)
+            check_can_sort(connection, transaction_id)
             connection.execute(
                 "INSERT OR REPLACE INTO classifications VALUES (?, ?, ?, NULL)",
                 (transaction_id, chosen, one_off),
@@ -94,7 +94,7 @@ def choose_for_similar(
     pattern = rule.compiled()
     with atomic(connection):
         for transaction_id in transaction_ids:
-            _check_can_sort(connection, transaction_id)
+            check_can_sort(connection, transaction_id)
             text = connection.execute(
                 f"SELECT {TEXT} FROM transactions t WHERE t.id = ?",  # noqa: S608
                 (transaction_id,),
@@ -116,7 +116,7 @@ def undo_choice(connection: sqlite3.Connection, transaction_id: int) -> None:
         apply_rules(connection)
 
 
-def _check_can_sort(connection: sqlite3.Connection, transaction_id: int) -> None:
+def check_can_sort(connection: sqlite3.Connection, transaction_id: int) -> None:
     if not connection.execute(
         "SELECT 1 FROM transactions WHERE id = ?", (transaction_id,)
     ).fetchone():

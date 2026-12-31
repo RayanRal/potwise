@@ -173,6 +173,29 @@ ALTER TABLE accounts ADD COLUMN balance_date TEXT;
 ALTER TABLE holdings ADD COLUMN account_id INTEGER REFERENCES accounts(id);
 """
 
+# A part has the sign of its transaction. In reports each part counts in its own category, and
+# what remains counts where the transaction is sorted; "counted" has one row for each.
+_SPLIT_TABLES = """
+CREATE TABLE split_parts (
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id),
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor != 0),
+    PRIMARY KEY (transaction_id, category_id)
+);
+CREATE VIEW counted AS
+SELECT t.id, t.account_id, t.date, t.description, k.category_id,
+    coalesce(k.one_off, 0) AS one_off, 0 AS is_part,
+    t.amount_minor - coalesce(
+        (SELECT sum(p.amount_minor) FROM split_parts p WHERE p.transaction_id = t.id), 0
+    ) AS amount_minor
+FROM transactions t LEFT JOIN classifications k ON k.transaction_id = t.id
+UNION ALL
+SELECT t.id, t.account_id, t.date, t.description, p.category_id,
+    coalesce(k.one_off, 0), 1, p.amount_minor
+FROM split_parts p JOIN transactions t ON t.id = p.transaction_id
+LEFT JOIN classifications k ON k.transaction_id = t.id;
+"""
+
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
     _LEDGER_TABLES,
@@ -183,6 +206,7 @@ _MIGRATIONS = (
     _TOTALS_TABLES,
     _GROWTH_TABLES,
     _BALANCE_COLUMNS,
+    _SPLIT_TABLES,
 )
 
 

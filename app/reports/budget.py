@@ -91,14 +91,13 @@ def budget_report(
     currency, others = _currencies(connection)
     marks = ", ".join("?" * len(months))
     rows = connection.execute(
-        "SELECT k.category_id, coalesce(k.one_off, 0) AS one_off, "  # noqa: S608 - only "?" marks
-        "sum(t.amount_minor) AS amount, count(*) AS count FROM transactions t "
+        "SELECT t.category_id, t.one_off, "  # noqa: S608 - only "?" marks
+        "sum(t.amount_minor) AS amount, sum(NOT t.is_part) AS count FROM counted t "
         "JOIN accounts a ON a.id = t.account_id "
-        "LEFT JOIN classifications k ON k.transaction_id = t.id "
         f"WHERE a.currency = ? AND substr(t.date, 1, 7) IN ({marks}) "
         "AND t.id NOT IN (SELECT out_id FROM transfers UNION SELECT in_id FROM transfers) "
-        f"AND t.id NOT IN ({SPREAD_IDS}) "
-        "GROUP BY k.category_id, coalesce(k.one_off, 0)",
+        f"AND (t.is_part OR t.id NOT IN ({SPREAD_IDS})) "
+        "GROUP BY t.category_id, t.one_off",
         (currency, *months),
     ).fetchall()
 
@@ -162,11 +161,10 @@ def salary_basis(connection: sqlite3.Connection, month: str) -> SalaryBasis | No
     """This month's salary or, before payday, the last one received."""
     currency, _ = _currencies(connection)
     row = connection.execute(
-        "SELECT substr(t.date, 1, 7) AS month, sum(t.amount_minor) AS amount FROM transactions t "
+        "SELECT substr(t.date, 1, 7) AS month, sum(t.amount_minor) AS amount FROM counted t "
         "JOIN accounts a ON a.id = t.account_id "
-        "JOIN classifications k ON k.transaction_id = t.id "
-        "JOIN categories c ON c.id = k.category_id "
-        "WHERE c.is_salary AND NOT k.one_off AND a.currency = ? AND substr(t.date, 1, 7) <= ? "
+        "JOIN categories c ON c.id = t.category_id "
+        "WHERE c.is_salary AND NOT t.one_off AND a.currency = ? AND substr(t.date, 1, 7) <= ? "
         "GROUP BY 1 HAVING amount > 0 ORDER BY 1 DESC",
         (currency, month),
     ).fetchone()

@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -109,36 +109,41 @@ def delete_rule(connection: sqlite3.Connection, rule_id: int) -> None:
         apply_rules(connection)
 
 
+def find_rule(connection: sqlite3.Connection) -> Callable[[str, int, str], SavedRule | None]:
+    """Get a function that finds the first rule for a transaction's date, amount and text."""
+    ready = [(saved, saved.rule.compiled()) for saved in rules(connection)]
+
+    def find(day_text: str, amount: int, text: str) -> SavedRule | None:
+        day = date.fromisoformat(day_text)
+        direction = "in" if amount > 0 else "out"
+        for saved, pattern in ready:
+            rule = saved.rule
+            if (
+                rule.direction in (None, direction)
+                and (rule.date_from is None or day >= rule.date_from)
+                and (rule.date_to is None or day <= rule.date_to)
+                and pattern.search(text)
+            ):
+                return saved
+        return None
+
+    return find
+
+
 def apply_rules(connection: sqlite3.Connection) -> None:
     """Sort everything again, except what the user chose by hand and paired transfers."""
     with atomic(connection):
         connection.execute("DELETE FROM classifications WHERE rule_id IS NOT NULL")
-        ready = [
-            (
-                saved.id,
-                saved.rule,
-                saved.rule.compiled(),
-                category_id(connection, saved.rule.category),
-            )
-            for saved in rules(connection)
-        ]
+        find = find_rule(connection)
         found = []
         for row in connection.execute(
             f"SELECT t.id, t.date, t.amount_minor, {TEXT} AS text FROM transactions t "  # noqa: S608
             "WHERE t.id NOT IN (SELECT transaction_id FROM classifications) "
             "AND t.id NOT IN (SELECT out_id FROM transfers UNION SELECT in_id FROM transfers)"
-        ):
-            day = date.fromisoformat(row["date"])
-            direction = "in" if row["amount_minor"] > 0 else "out"
-            for rule_id, rule, pattern, category in ready:
-                if (
-                    rule.direction in (None, direction)
-                    and (rule.date_from is None or day >= rule.date_from)
-                    and (rule.date_to is None or day <= rule.date_to)
-                    and pattern.search(row["text"])
-                ):
-                    found.append((row["id"], category, rule.one_off, rule_id))
-                    break
+        ).fetchall():
+            if saved := find(row["date"], row["amount_minor"], row["text"]):
+                category = category_id(connection, saved.rule.category)
+                found.append((row["id"], category, saved.rule.one_off, saved.id))
         connection.executemany("INSERT INTO classifications VALUES (?, ?, ?, ?)", found)
 
 
