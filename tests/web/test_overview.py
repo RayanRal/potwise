@@ -33,8 +33,7 @@ def test_total_has_accounts_and_holdings_once(browser: TestClient, save: Save) -
     assert "−£250.00" in page and f"{TODAY.day} {TODAY:%b}" in page
     assert "once there are two dates to compare" in page
     assert "Not in it yet" not in page
-    assert "Shares, high risk" in page and "£1,000</strong> 67%" in page
-    assert "Pension <strong>" not in page  # the split is only of what is in the total
+    assert "Shares, high risk" in page
     assert "My bank" not in page  # the statements already have it
 
 

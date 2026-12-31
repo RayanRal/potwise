@@ -65,7 +65,6 @@ def overview_page(request: Request, connection: Database) -> Response:
             "text": _year_text(history, base),
             "chart": line_chart([(point.date, point.total) for point in history]),
             "latest": _latest_month(connection),
-            "split": _split(lines),
             "spending": _spending(connection),
             "everything": _total(lines, everything=True),
             "left_out": any(not line.counts for line in lines),
@@ -170,22 +169,6 @@ def _latest_month(connection: sqlite3.Connection) -> dict[str, object] | None:
 def _spending(connection: sqlite3.Connection) -> Chart | None:
     months = available_months(connection)[-12:]
     return spending_chart(months, [budget_report(connection, [month]) for month in months])
-
-
-def _split(lines: Sequence[_Line]) -> list[tuple[str, int, float]]:
-    """Name, amount and percent of each kind of money in the total, largest first.
-
-    Accounts count as one kind, less what is owed on cards. A kind that is below zero has no part.
-    """
-    totals: dict[str, int] = {}
-    for line in lines:
-        if line.counts and line.value is not None:
-            name = line.kind or "Accounts and cards"
-            totals[name] = totals.get(name, 0) + line.value
-    parts = [(name, amount) for name, amount in totals.items() if amount > 0]
-    whole = sum(amount for _, amount in parts)
-    parts.sort(key=lambda part: -part[1])
-    return [(name, amount, amount / whole * 100) for name, amount in parts]
 
 
 def _accounts(connection: sqlite3.Connection, base: str) -> list[_Line]:

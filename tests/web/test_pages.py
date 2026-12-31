@@ -128,7 +128,7 @@ def test_tax_is_spread_from_its_own_page_and_can_be_put_back(browser: TestClient
 
     page = browser.get("/month").text
     assert "−£300" in page and "spread over 3 months" in page
-    assert "£1,700" in page and "hidden" not in page  # £2,000 less a third of £900
+    assert "£1,700" in page and "1 hidden" not in page  # £2,000 less a third of £900
     assert "covers Nov 2025 to Jan 2026" in browser.get("/transactions?year=2026").text
     assert "HMRC" in browser.get("/transactions?month=2025-12&category=Income+tax").text
     assert "HMRC" not in browser.get("/transactions?month=2025-12").text

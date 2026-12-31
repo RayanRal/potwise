@@ -4,10 +4,6 @@
 {% block main %}
 <h1 class="finding">{{ title }}</h1>
 {% if text %}<p class="lead">{{ text }}</p>{% endif %}
-{% if split | length > 1 %}
-<div class="split" aria-hidden="true">{% for name, amount, percent in split %}<i class="shade-{{ [loop.index0, 4] | min }}" style="flex-grow: {{ percent }}"></i>{% endfor %}</div>
-<p class="legend">{% for name, amount, percent in split %}<span><i class="shade-{{ [loop.index0, 4] | min }}"></i>{{ name }} <strong>{{ amount | money(currency) }}</strong> {{ "under 1" if percent < 1 else "%.0f" | format(percent) }}%</span>{% endfor %}</p>
-{% endif %}
 {% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
 {% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}

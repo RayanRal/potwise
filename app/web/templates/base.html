@@ -5,15 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} · Potwise</title>
 <link rel="stylesheet" href="/static/style.css">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <script src="/static/chart.js" defer></script>
 </head>
 <body>
 <header>
-  <a class="brand" href="/">Potwise</a>
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="24" height="24">Potwise</a>
+  {% set icons = {
+    "/": "M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4",
+    "/month": "M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3",
+    "/year": "M2 13.5h12M4 13.5v-5M8 13.5v-10M12 13.5v-7",
+    "/investments": "M2 12l4-4 3 2.5L14 4M10.5 4H14v3.5",
+    "/review": "M2 4.5l1.2 1.2L5.5 3.4M2 11l1.2 1.2 2.3-2.3M8 4.5h6M8 11h6",
+    "/import": "M8 2v8M4.8 7 8 10.2 11.2 7M2.5 10.5v3h11v-3",
+    "/settings": "M2 5h6M12 5h2M2 11h2M8 11h6M8 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 11a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  } %}
   {% macro links(items) %}
     {% for path, name in items %}
-    <a href="{{ path }}" {% if request.url.path == path or (path != "/" and request.url.path.startswith(path ~ "/")) %}aria-current="page"{% endif %}>{{ name }}{% if path == "/review" and to_review %} <span class="tag" title="{{ to_review }} to sort">{{ to_review }}</span>{% endif %}</a>
+    <a href="{{ path }}" {% if request.url.path == path or (path != "/" and request.url.path.startswith(path ~ "/")) %}aria-current="page"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="{{ icons[path] }}"/></svg>{{ name }}{% if path == "/review" and to_review %} <span class="tag" title="{{ to_review }} to sort">{{ to_review }}</span>{% endif %}</a>
     {% endfor %}
   {% endmacro %}
   <nav aria-label="Main">{{ links([("/", "Overview"), ("/month", "Month"), ("/year", "Year"), ("/investments", "Investments")]) }}</nav>
