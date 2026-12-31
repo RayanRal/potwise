@@ -20,7 +20,8 @@ def january(database: sqlite3.Connection, save: Save) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/year", "/transactions", "/review", "/upcoming", "/investments", "/settings"]
+    "path",
+    ["/", "/year", "/transactions", "/review", "/upcoming", "/investments", "/import", "/settings"],
 )
 def test_every_page_opens_without_any_data(browser: TestClient, path: str) -> None:
     assert browser.get(path).status_code == 200

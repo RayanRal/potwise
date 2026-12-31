@@ -28,6 +28,14 @@ class SimilarTransactionsError(PotwiseError):
     pass
 
 
+class UnknownAccountError(PotwiseError):
+    pass
+
+
+class NewNumberError(PotwiseError):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class ImportResult:
     account: str
@@ -95,21 +103,33 @@ def _import(
     return ImportResult(account["name"], len(new), duplicates, skipped)
 
 
+def account_of(connection: sqlite3.Connection, statement: Statement) -> sqlite3.Row | None:
+    """The account that earlier files with this account number went to."""
+    row: sqlite3.Row | None = connection.execute(
+        "SELECT a.* FROM accounts a JOIN account_numbers n ON n.account_id = a.id "
+        "WHERE n.fingerprint = ?",
+        (_fingerprint(statement),),
+    ).fetchone()
+    return row
+
+
+def _fingerprint(statement: Statement) -> str | None:
+    # Only a fingerprint is stored: for cards the statement gives the full card number.
+    number = statement.account_id
+    return hashlib.sha256(number.encode()).hexdigest() if number else None
+
+
 def _find_account(
     connection: sqlite3.Connection, statement: Statement, name: str | None, new_number: bool
 ) -> sqlite3.Row:
-    # Only a fingerprint is stored: for cards the statement gives the full card number.
-    number = statement.account_id
-    fingerprint = hashlib.sha256(number.encode()).hexdigest() if number else None
-    known = connection.execute(
-        "SELECT a.* FROM accounts a JOIN account_numbers n ON n.account_id = a.id "
-        "WHERE n.fingerprint = ?",
-        (fingerprint,),
-    ).fetchone()
+    fingerprint = _fingerprint(statement)
+    known = account_of(connection, statement)
 
     if name is None:
         if known is None:
-            raise PotwiseError("cannot tell which account this file belongs to; name the account")
+            raise UnknownAccountError(
+                "cannot tell which account this file belongs to; name the account"
+            )
         return known
 
     account = connection.execute("SELECT * FROM accounts WHERE name = ?", (name,)).fetchone()
@@ -122,7 +142,7 @@ def _find_account(
             "SELECT 1 FROM account_numbers WHERE account_id = ?", (account["id"],)
         ).fetchone()
         if has_number and not new_number:
-            raise PotwiseError(
+            raise NewNumberError(
                 f"this file has a different account number from earlier files for {account['name']}"
             )
         connection.execute(

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block main %}
+<h1>Import statements</h1>
+{% for item in outcomes if not item.question %}
+<article class="card">
+  <h2>{{ item.file_name }}</h2>
+  {% for result in item.saved %}
+  <p>{{ result.account }}: <strong>{{ result.added }} added</strong>{% if result.duplicates %}, {{ result.duplicates }} already there{% endif %}{% if result.similar_skipped %}, {{ result.similar_skipped }} similar skipped{% endif %}</p>
+  {% endfor %}
+  {% if item.problem %}<p>Not imported: {{ item.problem }}.</p>{% endif %}
+</article>
+{% endfor %}
+{% if paired %}<p>{{ paired }} transfer{{ "s" if paired > 1 }} between your accounts paired.</p>{% endif %}
+{% if to_sort %}<p class="notice">{{ to_sort }} transaction{{ "s" if to_sort > 1 }} to sort. <a href="/review">Sort them</a></p>{% endif %}
+{% for item in outcomes if item.question %}
+{% set n = loop.index %}
+{% if loop.first %}<form method="post" action="/import" enctype="multipart/form-data">{% endif %}
+<article class="card">
+  <h2>{{ item.file_name }}</h2>
+  <input type="hidden" name="question" value="{{ n }}">
+  <input type="hidden" name="file_name_{{ n }}" value="{{ item.file_name }}">
+  <input type="hidden" name="content_{{ n }}" value="{{ item.content }}">
+  <div class="stack">
+  {% if item.question == "account" %}
+    <p>Which account is this file from?</p>
+    {% if accounts %}
+    <label>Account <select name="account_{{ n }}"><option value="">New account</option>{% for account in accounts %}<option value="{{ account.name }}" {% if account.name == item.answers.account %}selected{% endif %}>{{ account.name }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <fieldset class="stack new-account">
+      <label>New account <input name="new_account_{{ n }}" placeholder="Name"></label>
+      <label>Currency <input class="short" name="currency_{{ n }}" maxlength="3" value="{{ item.answers.currency }}"></label>
+    </fieldset>
+  {% else %}
+    <p>Not imported yet: {{ item.problem }}.</p>
+    <input type="hidden" name="account_{{ n }}" value="{{ item.answers.account }}">
+    {% if item.question == "number" %}
+    <input type="hidden" name="similar_{{ n }}" value="{{ item.answers.similar }}">
+    <label class="line"><input type="checkbox" name="new_number_{{ n }}" value="yes"> It is the same account with a new number, such as a replacement card</label>
+    <p class="muted">If it is another account, choose the file again below and pick that account.</p>
+    {% else %}
+    {% if item.answers.new_number %}<input type="hidden" name="new_number_{{ n }}" value="yes">{% endif %}
+    <label class="line"><input type="radio" name="similar_{{ n }}" value="skip"> They are the same, so skip them</label>
+    <label class="line"><input type="radio" name="similar_{{ n }}" value="keep"> They are different, so keep them</label>
+    {% endif %}
+  {% endif %}
+  </div>
+</article>
+{% if loop.last %}<p><button>Continue</button> <span class="muted">Files without an answer are asked about again, and are not saved until then.</span></p></form>
+<h2>Import more</h2>{% endif %}
+{% endfor %}
+<form class="stack" method="post" action="/import" enctype="multipart/form-data">
+  <label>Files <input name="files" type="file" accept=".ofx,.qif,.csv,.pdf" multiple required></label>
+  {% if accounts %}
+  <label>Account <select name="account"><option value="">Work it out</option>{% for account in accounts %}<option>{{ account.name }}</option>{% endfor %}</select></label>
+  {% endif %}
+  <button>Import</button>
+</form>
+<p class="muted">Works with OFX, QIF, HSBC and Amex CSV, and Revolut PDF statements. Overlapping dates are fine, because what is already there is skipped. Files are read on this computer and not kept.</p>
+{% if accounts %}
+<h2>Your accounts</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Account</th><th>First</th><th>Latest</th><th class="number">Transactions</th></tr></thead>
+  <tbody>
+  {% for account in accounts %}
+  <tr><td>{{ account.name }}</td><td class="date">{{ account.first or "" }}</td><td class="date">{{ account.last or "" }}</td><td class="number">{{ account.count }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<script src="/static/import.js" defer></script>
+{% endblock %}

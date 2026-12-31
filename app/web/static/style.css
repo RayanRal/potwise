@@ -71,7 +71,8 @@ fieldset { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; m
 .stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; margin: 16px 0; }
 .stack[hidden] { display: none; }
 .stack .stack { margin: 0; }
-.stack label { display: grid; grid-template-columns: 130px auto; align-items: center; }
+.stack label { display: grid; grid-template-columns: 130px minmax(0, auto); align-items: center; max-width: 100%; }
+.stack input, .stack select { max-width: 100%; }
 .stack .line { display: flex; flex-wrap: wrap; gap: 8px; }
 .indent { margin-left: 26px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; }

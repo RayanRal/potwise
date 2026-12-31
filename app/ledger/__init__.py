@@ -2,8 +2,11 @@
 
 from app.ledger.store import (
     ImportResult,
+    NewNumberError,
     Similar,
     SimilarTransactionsError,
+    UnknownAccountError,
+    account_of,
     add_account,
     import_statements,
 )
@@ -18,9 +21,12 @@ from app.ledger.transfers import (
 
 __all__ = [
     "ImportResult",
+    "NewNumberError",
     "Similar",
     "SimilarTransactionsError",
     "Transfer",
+    "UnknownAccountError",
+    "account_of",
     "add_account",
     "import_statements",
     "pair",
