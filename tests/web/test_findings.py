@@ -97,7 +97,15 @@ def test_pot_is_filled_to_scale_and_small_categories_share_a_layer() -> None:
     pot = fill(("Rent", 500), ("Phone", 30), ("Fees", 20), planned=100)
 
     assert (pot.limit, pot.room, pot.mark, pot.planned_height) == (1000, 350, None, 10)
-    assert [(layer.name, layer.height) for layer in pot.layers] == [("2 smaller", 5), ("Rent", 50)]
+    assert [(layer.name, layer.height) for layer in pot.layers] == [("2 smaller", 6), ("Rent", 49)]
+
+
+def test_thin_layers_stay_readable_without_changing_how_full_a_pot_is() -> None:
+    pot = fill(("Rent", 300), *((f"Bill {n}", 45) for n in range(6)))
+
+    assert sum(layer.height for layer in pot.layers) == pytest.approx(57)
+    assert min(layer.height for layer in pot.layers) >= 6
+    assert sum(layer.amount for layer in pot.layers) == 570
 
 
 def test_pot_that_is_too_full_marks_its_limit() -> None:

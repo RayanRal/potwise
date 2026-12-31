@@ -13,7 +13,7 @@ TODAY = date.today()
 
 @pytest.fixture
 def holdings(database: sqlite3.Connection) -> None:
-    add_holding(database, Holding("Broker", "Shares", "GBP"))
+    add_holding(database, Holding("Broker", "Shares", "GBP", risk="High"))
     add_holding(database, Holding("Old job", "Pension", "GBP", counts=False))
     add_holding(database, Holding("My bank", "Current", "GBP", account_id=1))
     save_snapshot(database, TODAY, {1: 100000, 2: 500000, 3: 70000}, {}, "GBP")
@@ -33,6 +33,8 @@ def test_total_has_accounts_and_holdings_once(browser: TestClient, save: Save) -
     assert "−£250.00" in page and f"{TODAY.day} {TODAY:%b}" in page
     assert "once there are two dates to compare" in page
     assert "Not in it yet" not in page
+    assert "Shares, high risk" in page and "£1,000</strong> 67%" in page
+    assert "Pension <strong>" not in page  # the split is only of what is in the total
     assert "My bank" not in page  # the statements already have it
 
 
@@ -52,7 +54,8 @@ def test_total_over_time_uses_what_was_in_the_accounts_then(
 
     assert "You have £1,400, up £150 since" in page  # £1,000 and £250 before the last cafe
     assert "That is £1,100 more than on" in page
-    assert page.count('class="column"') == 3  # the oldest snapshot is from before the statements
+    line = page.split("Spending by month")[0]
+    assert line.count('class="column"') == 3  # the oldest snapshot is from before the statements
 
 
 def test_overview_sums_up_the_latest_month(browser: TestClient, save: Save) -> None:
@@ -63,6 +66,7 @@ def test_overview_sums_up_the_latest_month(browser: TestClient, save: Save) -> N
 
     assert "There are no balances yet." in page
     assert "April 2026" in page and "You spent £90 more than usual, mostly on Shopping." in page
+    assert page.count('class="column"') == 4  # spending by month
 
 
 def test_unknown_account_is_not_found(browser: TestClient) -> None:

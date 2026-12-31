@@ -64,7 +64,7 @@
   <thead><tr><th>Account</th><th>First</th><th>Latest</th><th class="number">Transactions</th></tr></thead>
   <tbody>
   {% for account in accounts %}
-  <tr><td>{{ account.name }}</td><td class="date">{{ account.first or "" }}</td><td class="date">{{ account.last or "" }}</td><td class="number">{{ account.count }}</td></tr>
+  <tr><td>{{ account.name }}</td><td class="date">{{ account.first | day if account.first }}</td><td class="date">{{ account.last | day if account.last }}</td><td class="number">{{ account.count }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

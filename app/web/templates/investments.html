@@ -22,14 +22,14 @@
   <article class="tile">
     <h2>{{ "Total of everything" if everything else "Total" }}</h2>
     <p class="figure">{{ latest.total | money(currency) }}</p>
-    <p class="muted">on {{ latest.date }}</p>
+    <p class="muted">on {{ latest.date | day }}</p>
   </article>
   {% if previous %}
   {% set change = latest.total - previous.total %}
   <article class="tile">
     <h2>Change</h2>
     <p class="figure">{{ change | signed(currency) }}{% if previous.total > 0 %} <small>{{ "%+.1f" | format(change / previous.total * 100) | replace("-", "−") }}%</small>{% endif %}</p>
-    <p class="muted">since {{ previous.date }}{% if not latest_change %}, including money you added or took out{% endif %}</p>
+    <p class="muted">since {{ previous.date | day }}{% if not latest_change %}, including money you added or took out{% endif %}</p>
     {% if latest_change %}
     <p>You added: <strong>{{ latest_change.added() | signed(currency) }}</strong></p>
     <p>Growth: <strong>{{ latest_change.growth() | signed(currency) }}</strong>{% if changes[0].is_uncertain(last_statement) %} <a href="#changes">may be off</a>{% endif %}</p>
@@ -61,7 +61,7 @@
   {% for item in changes %}
   {% set change = item.change %}
   <tr>
-    <td>{{ change.since }} to {{ change.until }}</td>
+    <td>{{ change.since | day }} to {{ change.until | day }}</td>
     <td class="number">{{ change.total | signed(currency) }}</td>
     <td class="number">{{ change.everyday | signed(currency) }}</td>
     <td class="number">{{ change.moved | signed(currency) }}</td>
@@ -72,7 +72,7 @@
   {% if item.is_uncertain(last_statement) %}
   <tr><td class="muted" colspan="7">
     {% if change.new %}New: {{ change.new | join(", ") }}. If your bank accounts did not pay for it, <a href="/investments/snapshot?day={{ change.until }}">say what was added from elsewhere</a>.{% endif %}
-    {% if last_statement < change.until %}Statements end on {{ last_statement }}, so later moves are in growth.{% endif %}
+    {% if last_statement < change.until %}Statements end on {{ last_statement | day }}, so later moves are in growth.{% endif %}
     {% if item.unsorted_count %}{{ item.unsorted_count }} <a href="/review">not sorted yet</a>, so moves may be missing.{% endif %}
   </td></tr>
   {% endif %}
@@ -86,7 +86,7 @@
 <h2>Holdings</h2>
 <div class="scroll">
 <table class="wide">
-  <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Details</th>{% if snapshots | length > 1 %}<th class="number">Change</th>{% endif %}{% for snapshot in snapshots %}<th class="number"><a href="/investments/snapshot?day={{ snapshot.date }}">{{ snapshot.date }}</a></th>{% endfor %}</tr></thead>
+  <thead><tr><th>Company</th><th>Type</th><th>Risk</th><th>Details</th>{% if snapshots | length > 1 %}<th class="number">Change</th>{% endif %}{% for snapshot in snapshots %}<th class="number"><a href="/investments/snapshot?day={{ snapshot.date }}">{{ snapshot.date | day }}</a></th>{% endfor %}</tr></thead>
   <tbody>
   {% for item in holdings %}
   {% set holding = item.holding %}
@@ -94,7 +94,7 @@
     <td><a href="/investments/holding?id={{ item.id }}">{{ holding.label() }}</a>{% if not holding.counts and not everything %} <span class="tag">not in total</span>{% endif %}</td>
     <td>{{ holding.kind }}</td>
     <td>{{ holding.risk or "" }}</td>
-    <td>{% if holding.aer is not none %}{{ holding.aer }}% AER {% endif %}{% if holding.starts %}from {{ holding.starts }} {% endif %}{% if holding.ends %}until {{ holding.ends }} {% if holding.ends < today %}<span class="tag">ended</span> {% endif %}{% endif %}{% if holding.currency != currency %}{% if snapshots and item.id in snapshots[0].amounts %}{{ snapshots[0].amounts[item.id] | money(holding.currency) }} at {{ snapshots[0].rates[holding.currency] }}{% else %}{{ holding.currency }}{% endif %} {% endif %}{{ holding.note }}</td>
+    <td>{% if holding.aer is not none %}{{ holding.aer }}% AER {% endif %}{% if holding.starts %}from {{ holding.starts | day }} {% endif %}{% if holding.ends %}until {{ holding.ends | day }} {% if holding.ends < today %}<span class="tag">ended</span> {% endif %}{% endif %}{% if holding.currency != currency %}{% if snapshots and item.id in snapshots[0].amounts %}{{ snapshots[0].amounts[item.id] | money(holding.currency) }} at {{ snapshots[0].rates[holding.currency] }}{% else %}{{ holding.currency }}{% endif %} {% endif %}{{ holding.note }}</td>
     {% if snapshots | length > 1 %}<td class="number">{% if item.id in snapshots[0].values and item.id in snapshots[1].values %}{{ (snapshots[0].values[item.id] - snapshots[1].values[item.id]) | signed(currency) }}{% elif item.id in snapshots[0].values %}new{% elif item.id in snapshots[1].values %}gone{% endif %}</td>{% endif %}
     {% for snapshot in snapshots %}<td class="number">{% if item.id in snapshot.values %}{{ snapshot.values[item.id] | money(currency) }}{% endif %}</td>{% endfor %}
   </tr>

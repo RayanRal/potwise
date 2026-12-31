@@ -1,6 +1,8 @@
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date, timedelta
+from math import inf
+from statistics import median
 from typing import Annotated
 from urllib.parse import urlencode, urlsplit
 
@@ -28,6 +30,7 @@ from app.classify import (
 from app.database import PotwiseError
 from app.planning import PlannedPayment, add_payment, payments, remove_payment
 from app.reports import (
+    BudgetReport,
     SalaryBasis,
     available_months,
     budget_report,
@@ -41,6 +44,8 @@ from app.web.findings import finding
 from app.web.pots import pots
 
 router = APIRouter()
+_MATTERS = 100_00
+"""Smaller increases than this, in pence or cents, are not pointed out."""
 _TRANSFERS = "SELECT out_id FROM transfers UNION SELECT in_id FROM transfers"
 
 
@@ -121,10 +126,29 @@ def year_page(
             "one_offs": one_offs,
             "reports": reports,
             "amounts": amounts,
+            "limits": _high_limits(reports, amounts),
             "total": budget_report(connection, months, one_offs),
             "chart": spending_chart(months, reports),
         },
     )
+
+
+def _high_limits(
+    reports: Sequence[BudgetReport], amounts: Sequence[dict[str, int]]
+) -> dict[str, float]:
+    """From which amount a month stands out, for each bucket and category of a year.
+
+    That is half as much again as the middle month, and enough money to matter.
+    """
+    rows = [
+        {bucket.name: bucket.amount for bucket in report.buckets} | lines
+        for report, lines in zip(reports, amounts, strict=True)
+    ]
+    limits = {}
+    for name in {name for row in rows for name in row}:
+        middle = median(row.get(name, 0) for row in rows)
+        limits[name] = middle + max(middle / 2, _MATTERS) if len(rows) >= 3 else inf
+    return limits
 
 
 @router.get("/transactions")
@@ -358,7 +382,7 @@ def save_category(
 @router.post("/settings/rules/delete")
 def remove_rule(connection: Database, rule_id: Annotated[int, Form()]) -> Response:
     delete_rule(connection, rule_id)
-    return go("/settings#rules")
+    return go("/settings?rules=open#rules")
 
 
 def _spending_categories(connection: sqlite3.Connection) -> dict[str, list[Category]]:

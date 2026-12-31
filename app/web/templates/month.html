@@ -43,9 +43,9 @@
   <article class="pot series-{{ loop.index0 % 8 }}">
     <div class="glass">
       {% if pot.mark is not none %}<span class="mark" style="bottom: {{ pot.mark }}%"><span>{{ "Limit" if bucket.kind == "spending" else "Goal" }}</span></span>{% endif %}
-      {% if bucket.planned %}<div class="layer planned" style="height: {{ pot.planned_height }}%">{% if pot.planned_height >= 4 %}<span>Still to pay</span><span>{{ bucket.planned | money(report.currency) }}</span>{% endif %}</div>{% endif %}
+      {% if bucket.planned %}<div class="layer planned" style="height: {{ pot.planned_height }}%">{% if pot.planned_height >= 5 %}<span>Still to pay</span><span>{{ bucket.planned | money(report.currency) }}</span>{% endif %}</div>{% endif %}
       {% for layer in pot.layers %}
-      <div class="layer" style="height: {{ layer.height }}%" title="{{ layer.name }}: {{ layer.amount | money(report.currency) }}">{% if layer.height >= 4 %}<span>{{ layer.name }}</span><span>{{ layer.amount | money(report.currency) }}</span>{% endif %}</div>
+      <div class="layer" style="height: {{ layer.height }}%" title="{{ layer.name }}: {{ layer.amount | money(report.currency) }}">{% if layer.height >= 5 %}<span>{{ layer.name }}</span><span>{{ layer.amount | money(report.currency) }}</span>{% endif %}</div>
       {% endfor %}
     </div>
     <h3>{{ bucket.name }}</h3>
@@ -108,6 +108,6 @@
 </table>
 <p><a href="/transactions?{{ query(month=month) }}">All transactions in {{ month | month }}</a></p>
 {% for item in report.spread %}
-<p class="muted">{{ item.category }} includes {{ item.share([month]) | money(report.currency) }} of <a href="/transactions/{{ item.id }}?{{ query(back="/month?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.description or "a payment" }}</a>: {{ item.amount | money(report.currency) }} on {{ item.date }}, spread over {{ item.month_count() }} month{{ "s" if item.month_count() > 1 }}.</p>
+<p class="muted">{{ item.category }} includes {{ item.share([month]) | money(report.currency) }} of <a href="/transactions/{{ item.id }}?{{ query(back="/month?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.description | shop or "a payment" }}</a>: {{ item.amount | money(report.currency) }} on {{ item.date | day }}, spread over {{ item.month_count() }} month{{ "s" if item.month_count() > 1 }}.</p>
 {% endfor %}
 {% endblock %}

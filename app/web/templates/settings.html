@@ -12,7 +12,7 @@
 </form>
 <h2>Categories</h2>
 {% for bucket, items in categories.items() %}
-<p><strong>{{ bucket }}:</strong> {% for item in items %}{{ item.name }}{% if item.is_salary %} (salary){% endif %}{{ ", " if not loop.last }}{% endfor %}</p>
+<div class="chips"><strong>{{ bucket }}</strong><ul>{% for item in items %}<li class="tag">{{ item.name }}{% if item.is_salary %} (salary){% endif %}</li>{% endfor %}</ul></div>
 {% endfor %}
 <form class="toolbar" method="post" action="/settings/categories">
   <label>Name <input name="name" required></label>
@@ -20,7 +20,8 @@
   <label><input type="checkbox" name="is_salary" value="true"> Counts as salary</label>
   <button>Add or move</button>
 </form>
-<h2 id="rules">Rules</h2>
+<details class="section" id="rules" {% if request.query_params.get("rules") %}open{% endif %}>
+<summary><h2>Rules</h2> <span class="muted">{{ rules | length }}</span></summary>
 <p class="muted">Tried from the top; the first match wins. Your own choices always come before rules.</p>
 <div class="scroll">
 <table>
@@ -30,7 +31,7 @@
   <tr>
     <td class="pattern">{{ saved.rule.pattern }}{% if saved.rule.is_regex %} <span class="tag">regex</span>{% endif %}</td>
     <td>{{ saved.rule.category }}{% if saved.rule.one_off %} <span class="tag">one-off</span>{% endif %}</td>
-    <td>{% if saved.rule.direction %}money {{ saved.rule.direction }}{% endif %}{% if saved.rule.date_from %} from {{ saved.rule.date_from }}{% endif %}{% if saved.rule.date_to %} until {{ saved.rule.date_to }}{% endif %}</td>
+    <td>{% if saved.rule.direction %}money {{ saved.rule.direction }}{% endif %}{% if saved.rule.date_from %} from {{ saved.rule.date_from | day }}{% endif %}{% if saved.rule.date_to %} until {{ saved.rule.date_to | day }}{% endif %}</td>
     <td class="number">{{ saved.uses }}</td>
     <td><form method="post" action="/settings/rules/delete"><input type="hidden" name="rule_id" value="{{ saved.id }}"><button class="quiet" aria-label="Delete the rule {{ saved.rule.pattern }}">Delete</button></form></td>
   </tr>
@@ -38,4 +39,5 @@
   </tbody>
 </table>
 </div>
+</details>
 {% endblock %}

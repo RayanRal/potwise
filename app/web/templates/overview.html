@@ -4,10 +4,14 @@
 {% block main %}
 <h1 class="finding">{{ title }}</h1>
 {% if text %}<p class="lead">{{ text }}</p>{% endif %}
+{% if split | length > 1 %}
+<div class="split" aria-hidden="true">{% for name, amount, percent in split %}<i class="shade-{{ [loop.index0, 4] | min }}" style="flex-grow: {{ percent }}"></i>{% endfor %}</div>
+<p class="legend">{% for name, amount, percent in split %}<span><i class="shade-{{ [loop.index0, 4] | min }}"></i>{{ name }} <strong>{{ amount | money(currency) }}</strong> {{ "under 1" if percent < 1 else "%.0f" | format(percent) }}%</span>{% endfor %}</p>
+{% endif %}
 {% if left_out %}<p class="muted">{{ everything | money(currency) }} with everything included</p>{% endif %}
 {% if missing %}<p class="muted">Not in it yet: {{ missing | join(", ") }}</p>{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}
-{% else %}<p class="notice">A chart of your total appears here once there are two dates to compare. Take another <a href="/investments">snapshot</a> in a month or so.</p>
+{% else %}<p class="muted">A chart of your total appears here once there are two dates to compare. Take another <a href="/investments">snapshot</a> in a month or so.</p>
 {% endif %}
 <div class="columns">
   {% for title, (lines, subtotal) in groups.items() if lines %}
@@ -16,9 +20,9 @@
     {% for line in lines %}
     <p class="balance">
       <span class="pattern"><a href="{{ line.link }}">{{ line.name }}</a>{% if not line.counts %} <span class="tag">not in total</span>{% endif %}</span>
-      <span class="kind">{{ line.kind }}</span>
+      <span class="kind">{{ line.kind }}{% if line.risk %}, {{ line.risk | lower }} risk{% endif %}</span>
       <span class="muted date">{{ line.updated | day if line.updated }}</span>
-      <span class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}<strong>{{ line.amount | money(line.currency, True) }}</strong>{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</span>
+      <span class="number">{% if line.amount is none %}<a href="{{ line.link }}">Add its balance</a>{% else %}<strong>{{ line.amount | money(line.currency, not line.kind) }}</strong>{% if line.currency != currency and line.value is not none %} <span class="muted">{{ line.value | money(currency) }}</span>{% endif %}{% endif %}</span>
     </p>
     {% endfor %}
   </section>
@@ -42,4 +46,5 @@
   {% endfor %}
 </div>
 {% endif %}
+{% if spending %}{{ ui.stacked_chart(spending, "Spending by month", currency, "each month’s page has the numbers") }}{% endif %}
 {% endblock %}

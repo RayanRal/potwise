@@ -14,7 +14,7 @@
     <span class="space"></span>
     <strong>{{ group.amount_minor | money(group.currency, True) }}</strong>
   </div>
-  <p class="muted">{{ group.transaction_ids | length }} transaction{{ "s" if group.transaction_ids | length > 1 }}, {{ group.first_date }}{% if group.last_date != group.first_date %} to {{ group.last_date }}{% endif %}{% if group.details %} · {{ group.details }}{% endif %}{% if group.suggestion %} · Suggested: {{ group.suggestion }}{% endif %}</p>
+  <p class="muted">{{ group.transaction_ids | length }} transaction{{ "s" if group.transaction_ids | length > 1 }}, {{ group.first_date | day }}{% if group.last_date != group.first_date %} to {{ group.last_date | day }}{% endif %}{% if group.details %} · {{ group.details }}{% endif %}{% if group.suggestion %} · Suggested: {{ group.suggestion }}{% endif %}</p>
   <form class="choice" method="post" action="/choose">
     {% for id in group.transaction_ids %}<input type="hidden" name="transaction_ids" value="{{ id }}">{% endfor %}
     <input type="hidden" name="back" value="/review">

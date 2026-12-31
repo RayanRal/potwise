@@ -2,8 +2,8 @@
 {% block title %}{{ "Change snapshot" if editing else "New snapshot" }}{% endblock %}
 {% block main %}
 <p><a href="/investments">← Investments</a></p>
-<h1>{{ "Snapshot of " ~ editing.date if editing else "New snapshot" }}</h1>
-<p class="muted">{% if start and not editing %}Filled in from {{ start.date }}, so change what is different. {% endif %}Leave an amount empty if you no longer hold it. Enter what you owe on a credit card with a minus.</p>
+<h1>{{ "Snapshot of " ~ (editing.date | day) if editing else "New snapshot" }}</h1>
+<p class="muted">{% if start and not editing %}Filled in from {{ start.date | day }}, so change what is different. {% endif %}Leave an amount empty if you no longer hold it. Enter what you owe on a credit card with a minus.</p>
 <form method="post" action="/investments/snapshot">
   {% if editing %}<input type="hidden" name="replaces" value="{{ editing.date }}">{% endif %}
   <div class="toolbar">

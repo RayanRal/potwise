@@ -6,6 +6,7 @@ from datetime import date
 
 from app.reports import Change, Comparison
 from app.web.common import money
+from app.web.shops import shop_name
 
 _REASONS = 3
 _BARS = 8
@@ -131,7 +132,7 @@ def _reason(change: Change, currency: str, is_over: bool) -> Reason:
     ):
         title = f"{name}: mostly one payment"
         text = (
-            f"{money(largest.amount, currency)} to {largest.description or 'someone'} "
+            f"{money(largest.amount, currency)} to {shop_name(largest.description) or 'someone'} "
             f"on {_day(largest.date)}."
         )
     elif not change.count:

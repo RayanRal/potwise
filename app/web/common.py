@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from app.classify import ensure_defaults, review_count
 from app.database import PotwiseError, open_database
 from app.importers.base import StatementError, parse_amount
+from app.web.shops import shop_name
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -35,12 +36,15 @@ def month_name(month: str, style: str = "%B %Y") -> str:
     return date.fromisoformat(f"{month}-01").strftime(style)
 
 
-def short_day(day: date) -> str:
+def short_day(day: date | str) -> str:
     """Such as "3 Dec", with the year unless it is this one."""
+    if isinstance(day, str):
+        day = date.fromisoformat(day)
     return f"{day.day} {day:%b}" if day.year == date.today().year else f"{day.day} {day:%b %Y}"
 
 
 templates.env.filters["day"] = short_day
+templates.env.filters["shop"] = shop_name
 templates.env.filters["money"] = money
 templates.env.filters["signed"] = signed_money
 templates.env.filters["month"] = month_name

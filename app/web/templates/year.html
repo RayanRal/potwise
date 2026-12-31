@@ -11,19 +11,20 @@
 {{ ui.notices(total) }}
 {% if chart %}{{ ui.stacked_chart(chart, "Spending by month", total.currency) }}{% endif %}
 <div class="scroll">
-<table class="wide">
-  <thead><tr><th>Category</th>{% for month in months %}<th class="number"><a href="/month?{{ query(month=month, one_offs=one_offs) }}">{{ month | month("%b") }}</a></th>{% endfor %}<th class="number">Total</th><th class="number">Share of salary</th></tr></thead>
+<table class="wide year">
+  <thead><tr><th>Category</th>{% for month in months %}<th class="number"><a href="/month?{{ query(month=month, one_offs=one_offs) }}">{{ month | month("%b") }}</a></th>{% endfor %}<th class="number">Total</th><th class="number">Share</th></tr></thead>
   <tbody><tr class="group"><th>Salary</th>{% for report in reports %}<td class="number">{{ report.salary | money(total.currency) }}</td>{% endfor %}<td class="number">{{ total.salary | money(total.currency) }}</td><td></td></tr></tbody>
   {% for bucket in total.buckets if bucket.categories %}
   {% set place = total.buckets.index(bucket) %}
   <tbody class="folded">
-    <tr class="group"><th>{{ ui.fold(bucket.name) }}</th>{% for report in reports %}<td class="number">{{ report.buckets[place].amount | money(total.currency) }}</td>{% endfor %}<td class="number">{{ bucket.amount | money(total.currency) }}</td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(bucket.amount / total.salary * 100) }}%{% endif %}</td></tr>
+    <tr class="group"><th>{{ ui.fold(bucket.name) }}</th>{% for report in reports %}{% set amount = report.buckets[place].amount %}<td class="number{{ " high" if bucket.kind == "spending" and amount >= limits[bucket.name] }}">{{ amount | money(total.currency) }}</td>{% endfor %}<td class="number">{{ bucket.amount | money(total.currency) }}</td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(bucket.amount / total.salary * 100) }}%{% endif %}</td></tr>
     {% for line in bucket.categories %}
-    <tr><td>{{ line.name }}</td>{% for month in months %}{% set amount = amounts[loop.index0].get(line.name) %}<td class="number">{% if amount is not none %}<a href="/transactions?{{ query(month=month, category=line.name) }}">{{ amount | money(total.currency) }}</a>{% endif %}</td>{% endfor %}<td class="number"><a href="/transactions?{{ query(year=year, category=line.name) }}">{{ line.amount | money(total.currency) }}</a></td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(line.amount / total.salary * 100) }}%{% endif %}</td></tr>
+    <tr><td>{{ line.name }}</td>{% for month in months %}{% set amount = amounts[loop.index0].get(line.name) %}<td class="number{{ " high" if bucket.kind == "spending" and amount is not none and amount >= limits[line.name] }}">{% if amount is not none %}<a href="/transactions?{{ query(month=month, category=line.name) }}">{{ amount | money(total.currency) }}</a>{% endif %}</td>{% endfor %}<td class="number"><a href="/transactions?{{ query(year=year, category=line.name) }}">{{ line.amount | money(total.currency) }}</a></td><td class="number">{% if total.salary > 0 %}{{ "%.1f" | format(line.amount / total.salary * 100) }}%{% endif %}</td></tr>
     {% endfor %}
   </tbody>
   {% endfor %}
 </table>
 </div>
+<p class="muted">Share is of the year’s salary.{% if months | length >= 3 %} <span class="high">Shaded</span> months are well above the middle month of that row.{% endif %}</p>
 <p><a href="/transactions?{{ query(year=year) }}">All transactions in {{ year }}</a></p>
 {% endblock %}

@@ -58,7 +58,7 @@ def test_month_page_opens_with_what_changed(browser: TestClient, save: Save) -> 
     page = browser.get("/month").text
 
     assert "You spent £90 more than usual, mostly on Shopping." in page
-    assert "£90 to ASOS &lt;b&gt; on 28 April." in page
+    assert "£90 to Asos &lt;b&gt; on 28 April." in page
     assert "than usual" not in browser.get("/month?month=2026-03").text  # too little to go by
 
 
@@ -146,6 +146,15 @@ def test_year_page_draws_the_chart(browser: TestClient) -> None:
     assert "Leisure: £600" in page
 
 
+def test_year_page_shades_months_well_above_the_middle_one(browser: TestClient, save: Save) -> None:
+    save(*((f"2026-0{month}-01", "-500.00", "TESCO") for month in range(1, 4)))
+    assert 'class="number high"' not in browser.get("/year").text
+
+    save(("2026-04-01", "-900.00", "TESCO"))
+
+    assert browser.get("/year").text.count('class="number high"') == 2  # the bucket and category
+
+
 @pytest.mark.usefixtures("january")
 def test_sorting_from_the_review_page(browser: TestClient) -> None:
     page = browser.get("/review").text
@@ -191,7 +200,7 @@ def test_transactions_are_listed_for_one_month_or_year(browser: TestClient, save
 @pytest.mark.usefixtures("january")
 def test_filters_and_settings(browser: TestClient) -> None:
     page = browser.get("/transactions?month=2026-01&category=Groceries").text
-    assert "TESCO" in page and "HMRC" not in page
+    assert 'title="TESCO"' in page and "HMRC" not in page
 
     browser.post("/settings/targets", data={"Leisure": "35", "Essentials": ""})
     browser.post("/settings/categories", data={"name": "Pets", "bucket": "Essentials"})

@@ -3,7 +3,7 @@
 {% block main %}
 <p><a href="/">← Overview</a></p>
 <h1>{{ account.name }}</h1>
-<p>{% if account.amount is none %}The balance is not known, because the statements don't include it.{% else %}Balance now: <strong>{{ account.amount | money(account.currency, True) }}</strong>, last updated {{ account.updated }}.{% endif %}</p>
+<p>{% if account.amount is none %}The balance is not known, because the statements don't include it.{% else %}Balance now: <strong>{{ account.amount | money(account.currency, True) }}</strong>, last updated {{ account.updated | day }}.{% endif %}</p>
 <form class="stack" method="post" action="/account">
   <input type="hidden" name="id" value="{{ account.id }}">
   <label>Balance <input class="amount" name="amount" inputmode="text" maxlength="14" required></label>

@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.classify import Rule, add_rule
+from app.web.common import short_day
 from tests.conftest import Save
 
 TODAY = date.today()
@@ -118,7 +119,11 @@ def test_a_change_is_split_into_added_money_and_growth(
     browser.post("/investments/snapshot", data=without)
     browser.post("/investments/snapshot", data=second | {"day": "2026-04-30"})
     page = browser.get("/investments").text
-    assert "New: Work" in page and "Statements end on 2026-03-31" in page and "may be off" in page
+    assert (
+        "New: Work" in page
+        and f"Statements end on {short_day('2026-03-31')}," in page
+        and "may be off" in page
+    )
     refused = second | {"day": "2026-03-01", "added_1": "50"}
     assert browser.post("/investments/snapshot", data=refused).status_code == 400
 
