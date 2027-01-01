@@ -26,20 +26,15 @@ def compare(*changes: Change, until: date | None = None) -> Comparison:
     return Comparison(until, ("2026-01", "2026-02", "2026-03"), tuple(ordered))
 
 
-def test_says_what_drove_the_change_and_what_went_the_other_way() -> None:
+def test_says_what_drove_the_change() -> None:
     found = finding(compare(EATING, CONCERTS, TRAVEL, RENT, until=date(2026, 12, 21)), "GBP")
 
     assert found.title == "You’ve spent £116 more than usual, mostly on Eating out and Concerts."
-    assert found.text == (
-        "A usual month is at £1,556 by the 21st; this one is at £1,672. "
-        "Travel went the other way, with £118 less than usual."
-    )
-    assert [(bar.category, bar.difference) for bar in found.bars] == [
-        ("Eating out", 12400),
-        ("Concerts", 11000),
-        ("Travel", -11800),
+    assert [(bar.category, bar.difference, bar.usual, bar.amount) for bar in found.bars] == [
+        ("Eating out", 12400, 26200, 38600),
+        ("Concerts", 11000, 7000, 18000),
+        ("Travel", -11800, 17400, 5600),
     ]
-    assert found.others == 0
 
 
 def test_small_differences_are_not_news() -> None:
@@ -48,13 +43,13 @@ def test_small_differences_are_not_news() -> None:
     found = finding(compare(RENT, small), "GBP")
 
     assert found.title == "You spent about as much as usual."
-    assert (found.bars, found.reasons, found.others, found.others_difference) == ((), (), 1, 700)
+    assert (found.bars, found.reasons) == ((), ())
 
 
 def test_many_even_changes_are_not_put_down_to_two() -> None:
     changes = [replace(CONCERTS, category=f"Category {number}") for number in range(6)]
 
-    assert finding(compare(*changes), "GBP").title.endswith("usual, across several categories.")
+    assert finding(compare(*changes), "GBP").title.endswith("more than usual.")
 
 
 @pytest.mark.parametrize(

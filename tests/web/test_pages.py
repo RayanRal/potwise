@@ -48,7 +48,9 @@ def test_month_page_shows_room_left_and_the_one_off_switch(browser: TestClient) 
     assert "Income tax" in browser.get("/month?month=2026-01&one_offs=True").text
 
 
-def test_month_page_opens_with_what_changed(browser: TestClient, save: Save) -> None:
+def test_month_page_compares_with_a_usual_month_after_the_pots(
+    browser: TestClient, save: Save
+) -> None:
     save(
         *((f"2026-0{month}-01", "-50.00", "TESCO") for month in range(1, 4)),
         ("2026-04-10", "-50.00", "TESCO"),
@@ -58,6 +60,7 @@ def test_month_page_opens_with_what_changed(browser: TestClient, save: Save) -> 
     page = browser.get("/month").text
 
     assert "You spent £90 more than usual, mostly on Shopping." in page
+    assert "£50 →</span> <strong>£140<" in page and "£0 →</span> <strong>£90<" in page
     assert "£90 to Asos &lt;b&gt; on 28 April." in page
     assert "than usual" not in browser.get("/month?month=2026-03").text  # too little to go by
 

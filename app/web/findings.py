@@ -23,6 +23,7 @@ class Reason:
 class Bar:
     category: str
     difference: int
+    usual: int
     amount: int
     width: float
     """Percent of the longest bar."""
@@ -31,11 +32,7 @@ class Bar:
 @dataclass(frozen=True, slots=True)
 class Finding:
     title: str
-    text: str
     bars: tuple[Bar, ...]
-    others: int
-    """How many categories changed too little to have a bar."""
-    others_difference: int
     reasons: tuple[Reason, ...]
 
 
@@ -48,21 +45,18 @@ def finding(comparison: Comparison, currency: str) -> Finding:
     by_size = sorted(notable, key=lambda change: -abs(change.difference))
     shown = [change for change in comparison.changes if change in by_size[:_BARS]]
     longest = max((abs(change.difference) for change in shown), default=1)
-    others = [change for change in comparison.changes if change.difference and change not in shown]
     return Finding(
         _title(comparison, currency),
-        _text(comparison, currency),
         tuple(
             Bar(
                 change.category,
                 change.difference,
+                change.usual,
                 change.amount,
                 abs(change.difference) / longest * 100,
             )
             for change in shown
         ),
-        len(others),
-        sum(change.difference for change in others),
         tuple(_reason(change, currency, comparison.until is None) for change in by_size[:_REASONS]),
     )
 
@@ -81,25 +75,8 @@ def _title(comparison: Comparison, currency: str) -> str:
     ]
     covered = sum(abs(change.difference) for change in same_way[: len(names)])
     if covered * 2 < sum(abs(change.difference) for change in same_way):
-        return f"{title}, across several categories."
+        return f"{title}."
     return f"{title}, mostly on {' and '.join(names)}."
-
-
-def _text(comparison: Comparison, currency: str) -> str:
-    usual, amount = money(comparison.usual, currency), money(comparison.amount, currency)
-    if comparison.until is None:
-        text = f"A usual month comes to {usual}; this one came to {amount}."
-    else:
-        day = _ordinal(comparison.until.day)
-        text = f"A usual month is at {usual} by the {day}; this one is at {amount}."
-    if _is_close(comparison):
-        return text
-    other_way = _same_way(comparison.changes, -comparison.difference)
-    if other_way and abs(other_way[0].difference) * 5 >= abs(comparison.difference):
-        size = money(abs(other_way[0].difference), currency)
-        less = "less" if comparison.difference > 0 else "more"
-        text += f" {other_way[0].category} went the other way, with {size} {less} than usual."
-    return text
 
 
 def _is_close(comparison: Comparison) -> bool:
@@ -161,8 +138,3 @@ def _reason(change: Change, currency: str, is_over: bool) -> Reason:
 
 def _day(day: date) -> str:
     return f"{day.day} {day:%B}"
-
-
-def _ordinal(day: int) -> str:
-    ending = "th" if 10 < day < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
-    return f"{day}{ending}"

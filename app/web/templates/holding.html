@@ -28,5 +28,5 @@
 {% elif saved %}
 <p class="muted">Sold or closed? Leave its amount empty in the next snapshot. Its history stays.</p>
 {% endif %}
-<script src="/static/holding.js" defer></script>
+<script src="{{ static("holding.js") }}" defer></script>
 {% endblock %}

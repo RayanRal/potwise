@@ -14,6 +14,10 @@ _STORE_NUMBER = re.compile(r"(?<=[A-Za-z])\s*\b(?!(?:19|20)\d\d\b)\d{4,}\b.*$|(?
 """With what follows it, which is the branch."""
 _PHONE = re.compile(r"\s[\d-]{8,}$")
 _LONDON = re.compile(r"(?<!\bfor)(?<!\bof)(?<!\bin)(?<!\bto)(?<!\bat)\s+london$", re.IGNORECASE)
+_WEBSITE = re.compile(
+    r"^(?:www\.)?([\w-]+)\.(?:com|net|org|io|co(?:\.(?:uk?)?)?)(?:[\s/*].*)?$", re.IGNORECASE
+)
+"""With what follows it, which is a town or a reference. Banks may cut the address short."""
 _KEEP = {"UK", "EU", "US", "USA", "ATM", "EE", "AI"}
 _SHORT = {"LTD", "MR", "MRS", "DR", "ST"}
 
@@ -32,6 +36,8 @@ def shop_name(description: str) -> str:
         _LONDON,
     ):
         name = pattern.sub("", name).strip()
+    if website := _WEBSITE.match(name):
+        name = website[1][0].upper() + website[1][1:]
     words = name.replace("*", " ").strip(" ,-").split()
     words = words[:1] + [word for word in words[1:] if "/" not in word]
     words = [

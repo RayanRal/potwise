@@ -3,36 +3,13 @@
 {% block title %}{{ month | month }}{% endblock %}
 {% block main %}
 <div class="toolbar">
-  <{{ "p" if finding else "h1" }} class="month">{{ month | month }}</{{ "p" if finding else "h1" }}>
+  <h1>{{ month | month }}</h1>
   {% if previous %}<a class="button" href="/month?{{ query(month=previous, one_offs=one_offs) }}">← {{ previous | month("%b") }}</a>{% endif %}
   {% if next %}<a class="button" href="/month?{{ query(month=next, one_offs=one_offs) }}">{{ next | month("%b") }} →</a>{% endif %}
   <span class="space"></span>
   {{ ui.one_off_switch(one_offs, report.hidden_one_offs, "/month?" ~ query(month=month, one_offs=not one_offs)) }}
 </div>
-{% if finding %}
-<h1 class="finding">{{ finding.title }}</h1>
-<p class="lead">{{ finding.text }}</p>
-{% endif %}
 {{ ui.notices(report) }}
-{% if finding and finding.bars %}
-<h2>What changed</h2>
-<div class="changes">
-  {% for bar in finding.bars %}
-  <a href="/transactions?{{ query(month=month, category=bar.category) }}">
-    <span class="pattern">{{ bar.category }}</span>
-    <span class="change {{ "more" if bar.difference > 0 else "less" }}"><i style="width: {{ bar.width / 2 }}%"></i></span>
-    <span class="number"><strong>{{ bar.difference | signed(report.currency) }}</strong> <span class="muted">{{ bar.amount | money(report.currency) }}</span></span>
-  </a>
-  {% endfor %}
-</div>
-<p class="muted">Right is more than usual, left is less; the second number is this month's total. {% if finding.others %}{{ finding.others }} smaller change{{ "s" if finding.others > 1 }} add{{ "s" if finding.others == 1 }} up to {{ finding.others_difference | signed(report.currency) }}. {% endif %}Usual is the middle value of {{ comparison.months | length }} months, {{ comparison.months[0] | month("%b %Y") }} to {{ comparison.months[-1] | month("%b %Y") }}{% if comparison.until %}, each up to day {{ comparison.until.day }}{% endif %}.</p>
-<h2>Why</h2>
-<div class="reasons">
-  {% for reason in finding.reasons %}
-  <a href="/transactions?{{ query(month=month, category=reason.category) }}"><strong>{{ reason.title }}</strong><span>{{ reason.text }}</span></a>
-  {% endfor %}
-</div>
-{% endif %}
 {% if basis %}
 <h2>Where the salary goes</h2>
 <p class="salary">{{ basis.month | month("%B") }}'s salary of {{ basis.amount | money(report.currency) }}{% if basis.month != month %}, because this month's has not arrived{% endif %}</p>
@@ -93,6 +70,29 @@
     <button>Add</button>
   </form>
 </details>
+{% endif %}
+{% if finding %}
+<h2>{{ finding.title }}</h2>
+<div class="changes">
+  <div class="muted number">Usual{% if comparison.until %} by day {{ comparison.until.day }}{% endif %} → {{ month | month("%B") }}</div>
+  <p><strong>All spending</strong><span></span><span class="number"><span class="muted">{{ comparison.usual | money(report.currency) }} →</span> <strong>{{ comparison.amount | money(report.currency) }}</strong></span></p>
+  {% for bar in finding.bars %}
+  <a href="/transactions?{{ query(month=month, category=bar.category) }}">
+    <span class="pattern">{{ bar.category }}</span>
+    <span class="change {{ "more" if bar.difference > 0 else "less" }}" title="{{ bar.difference | signed(report.currency) }}"><i style="width: {{ bar.width / 2 }}%"></i></span>
+    <span class="number"><span class="muted">{{ bar.usual | money(report.currency) }} →</span> <strong>{{ bar.amount | money(report.currency) }}</strong></span>
+  </a>
+  {% endfor %}
+</div>
+<p class="muted">Usual is the middle value of {{ comparison.months | length }} months, {{ comparison.months[0] | month("%b %Y") }} to {{ comparison.months[-1] | month("%b %Y") }}.</p>
+{% if finding.reasons %}
+<h2>Why</h2>
+<div class="reasons">
+  {% for reason in finding.reasons %}
+  <a href="/transactions?{{ query(month=month, category=reason.category) }}"><strong>{{ reason.title }}</strong><span>{{ reason.text }}</span></a>
+  {% endfor %}
+</div>
+{% endif %}
 {% endif %}
 <h2>All categories</h2>
 <table>

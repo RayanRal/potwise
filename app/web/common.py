@@ -43,6 +43,13 @@ def short_day(day: date | str) -> str:
     return f"{day.day} {day:%b}" if day.year == date.today().year else f"{day.day} {day:%b %Y}"
 
 
+def static_file(name: str) -> str:
+    """Its address, which changes with the file so that browsers never show an old copy."""
+    changed = (Path(__file__).parent / "static" / name).stat().st_mtime_ns
+    return f"/static/{name}?v={changed}"
+
+
+templates.env.globals["static"] = static_file
 templates.env.filters["day"] = short_day
 templates.env.filters["shop"] = shop_name
 templates.env.filters["money"] = money
