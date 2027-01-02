@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Risk target{% endblock %}
+{% block main %}
+<p><a href="/investments">← Investments</a></p>
+<h1>Risk target</h1>
+<p>How do you want your money split by risk? The Investments page then shows how far you are from it. The risk of each holding is the one you gave it, and holdings without one are left out.</p>
+<form class="stack" method="post" action="/investments/risk">
+  {% for risk in risks %}
+  <label>{{ risk }} risk <span><input class="short" name="{{ risk | lower }}" type="number" min="0" max="100" value="{{ targets.get(risk, "") }}"> %</span></label>
+  {% endfor %}
+  <p class="muted">Together they must be 100%. Leave all empty for no target.</p>
+  <button>Save</button>
+</form>
+{% endblock %}

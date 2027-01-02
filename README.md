@@ -36,7 +36,8 @@ Supported files: OFX, QIF, CSV from HSBC UK and Amex, and PDF statements from Re
 - **Transfers** between your own accounts are not considered spending. Import both accounts and such transactions will be skipped.
 - **One-offs**, such as a tax bill, can be hidden so they don't distort a month. Open any transaction to mark it, change its category, split it or spread it over several months.
 - **Snapshots** are what your savings, investments and pension are worth on a day. Add each investment account (or particular share), then enter the amounts every month (or however often you want). From the second snapshot on, you see how much of the change is money you added and how much is growth.
-- **Still to pay.** Add an upcoming payment on the Month page, and it is taken off what is left.
+- **Still to pay.** Add an upcoming payment on the Month page, and it is taken off what is left. Monthly ones, such as rent, are added once: Potwise can find them in your statements, and ticks them off each time you import.
+- **Risk target.** Say how you want to split your investments between low, medium and high risk, and see how far you are from it.
 
 ## Your data
 

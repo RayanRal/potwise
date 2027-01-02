@@ -8,7 +8,9 @@ Tax with a period counts in the months it covers, not on the day it was paid.
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 
+from app.planning import expected_payments, first_recurring_month
 from app.taxes import SPREAD_IDS, SpreadTransaction, spread_transactions
 
 
@@ -68,7 +70,8 @@ class SalaryBasis:
 def available_months(connection: sqlite3.Connection, include_planned: bool = False) -> list[str]:
     """Months from the first transaction to the last, as "2026-01", including empty ones.
 
-    Upcoming payments can widen the range.
+    Upcoming payments can widen the range. Monthly ones add the month after the statements,
+    or the one they start in if that is later.
     """
     first, last = connection.execute(
         "SELECT substr(min(date), 1, 7), substr(max(date), 1, 7) FROM "
@@ -77,6 +80,12 @@ def available_months(connection: sqlite3.Connection, include_planned: bool = Fal
     ).fetchone()
     if first is None:
         return []
+    if include_planned and (starts := first_recurring_month(connection)):
+        reached = connection.execute("SELECT substr(max(date), 1, 7) FROM transactions").fetchone()[
+            0
+        ]
+        following = f"{date.fromisoformat(f'{reached or starts}-01') + timedelta(days=31):%Y-%m}"
+        last = max(last, starts, following)
     months = []
     year, month = map(int, first.split("-"))
     while (current := f"{year:04}-{month:02}") <= last:
@@ -123,6 +132,11 @@ def budget_report(
     category_rows = connection.execute(
         "SELECT id, bucket_id, name, is_salary FROM categories"
     ).fetchall()
+    bucket_of = {row["name"]: row["bucket_id"] for row in category_rows}
+    for expected in expected_payments(connection, currency, max(months)) if months else ():
+        if expected.is_due() and f"{expected.date:%Y-%m}" in months:
+            bucket_id = bucket_of[expected.category]
+            planned[bucket_id] = planned.get(bucket_id, 0) + expected.amount
     buckets = []
     for bucket in connection.execute("SELECT * FROM buckets ORDER BY id"):
         sign = 1 if bucket["kind"] == "income" else -1

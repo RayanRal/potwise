@@ -1,4 +1,4 @@
-"""Known upcoming costs.
+"""Known upcoming costs that happen once.
 
 A payment counts against its month until the user removes it, normally once the real
 transaction has been imported. Nothing is removed automatically, even after its date.
@@ -31,6 +31,15 @@ class SavedPayment:
 
 
 def add_payment(connection: sqlite3.Connection, payment: PlannedPayment) -> None:
+    name, category = check_payment(connection, payment)
+    connection.execute(
+        "INSERT INTO planned_payments (date, name, category_id, amount_minor) VALUES (?, ?, ?, ?)",
+        (payment.date.isoformat(), name, category, payment.amount),
+    )
+
+
+def check_payment(connection: sqlite3.Connection, payment: PlannedPayment) -> tuple[str, int]:
+    """Its tidied name and the ID of its category, or an error if something is wrong with it."""
     name = " ".join(payment.name.split())
     if not name:
         raise PotwiseError("a payment needs a name")
@@ -41,10 +50,7 @@ def add_payment(connection: sqlite3.Connection, payment: PlannedPayment) -> None
     category = category_id(connection, payment.category)
     if payment.category not in spending_categories(connection):
         raise PotwiseError(f"{payment.category} is not a spending category")
-    connection.execute(
-        "INSERT INTO planned_payments (date, name, category_id, amount_minor) VALUES (?, ?, ?, ?)",
-        (payment.date.isoformat(), name, category, payment.amount),
-    )
+    return name, category
 
 
 def remove_payment(connection: sqlite3.Connection, payment_id: int) -> None:

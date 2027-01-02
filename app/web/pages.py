@@ -1,5 +1,6 @@
 import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from math import inf
 from statistics import median
@@ -28,13 +29,24 @@ from app.classify import (
     undo_choice,
 )
 from app.database import PotwiseError
-from app.planning import PlannedPayment, add_payment, payments, remove_payment
+from app.planning import (
+    PlannedPayment,
+    add_payment,
+    add_recurring,
+    add_regular,
+    expected_payments,
+    payments,
+    regular_payments,
+    remove_payment,
+    remove_recurring,
+)
 from app.reports import (
     BudgetReport,
     SalaryBasis,
     available_months,
     budget_report,
     compare_with_usual,
+    report_currency,
     salary_basis,
 )
 from app.taxes import CAN_SPREAD, SPREAD_IDS, clear_period, set_period
@@ -42,6 +54,7 @@ from app.web.chart import spending_chart
 from app.web.common import Database, go, here, local_path, minor_units, render
 from app.web.findings import finding
 from app.web.pots import pots
+from app.web.shops import shop_name
 
 router = APIRouter()
 _MATTERS = 100_00
@@ -77,6 +90,12 @@ def month_page(
     report, basis = budget_report(connection, [month], one_offs), salary_basis(connection, month)
     comparison = compare_with_usual(connection, month, one_offs)
     planned = payments(connection)
+    monthly = [
+        item
+        for item in expected_payments(connection, report.currency, month)
+        if f"{item.date:%Y-%m}" == month
+    ]
+    can_plan = month >= imported[-1]
     return render(
         request,
         "month.html",
@@ -92,7 +111,11 @@ def month_page(
             "finding": finding(comparison, report.currency) if comparison else None,
             "payments": [item for item in planned if f"{item.payment.date:%Y-%m}" == month],
             "elsewhere": [item for item in planned if f"{item.payment.date:%Y-%m}" != month],
-            "can_plan": month >= imported[-1],
+            "due": [item for item in monthly if item.is_due()],
+            "paid": [item for item in monthly if item.paid],
+            "missed": [item for item in monthly if item.is_missed],
+            "regular": regular_payments(connection, report.currency) if can_plan else [],
+            "can_plan": can_plan,
             "today": date.today(),
             "categories": _spending_categories(connection),
         },
@@ -326,9 +349,39 @@ def save_payment(
     amount: Annotated[str, Form()],
     day: Annotated[date, Form()],
     category: Annotated[str, Form()],
+    repeats: Annotated[bool, Form()] = False,
+    words: Annotated[str, Form()] = "",
 ) -> Response:
-    add_payment(connection, PlannedPayment(day, name, category, minor_units(amount)))
+    payment = PlannedPayment(day, name, category, minor_units(amount))
+    if repeats:
+        add_recurring(connection, payment, words)
+    else:
+        add_payment(connection, payment)
     return go(f"/month?month={day:%Y-%m}#upcoming")
+
+
+@router.post("/upcoming/regular")
+def save_regular(
+    connection: Database,
+    words: Annotated[list[str] | None, Form()] = None,
+    month: Annotated[str, Form()] = "",
+) -> Response:
+    found = regular_payments(connection, report_currency(connection))
+    add_regular(
+        connection,
+        [replace(item, name=shop_name(item.name)) for item in found if item.words in (words or ())],
+    )
+    return go(f"/month?{urlencode({'month': month})}#upcoming")
+
+
+@router.post("/upcoming/stop")
+def stop_recurring(
+    connection: Database,
+    recurring_id: Annotated[int, Form()],
+    month: Annotated[str, Form()] = "",
+) -> Response:
+    remove_recurring(connection, recurring_id)
+    return _back_to_month(connection, month)
 
 
 @router.post("/upcoming/remove")
@@ -338,6 +391,10 @@ def delete_payment(
     month: Annotated[str, Form()] = "",
 ) -> Response:
     remove_payment(connection, payment_id)
+    return _back_to_month(connection, month)
+
+
+def _back_to_month(connection: sqlite3.Connection, month: str) -> Response:
     if month not in available_months(connection, include_planned=True):
         return go("/month#upcoming")  # the payment was all there was in that month
     return go(f"/month?{urlencode({'month': month})}#upcoming")

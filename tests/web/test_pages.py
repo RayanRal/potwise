@@ -249,3 +249,32 @@ def test_bonus_can_be_split_off_a_salary(
     assert "1 found" in listed and "£3,000.00 is Bonus" in listed
 
     assert "£3,000.00 is Bonus" not in browser.post("/split/undo", data=part).text
+
+
+def test_monthly_payments_are_found_added_and_ticked_off(browser: TestClient, save: Save) -> None:
+    save(*((f"2026-0{month}-01", "-59.00", "THAMES WATER") for month in range(1, 4)))
+    page = browser.get("/month").text
+    assert "1 monthly payment found in your statements" in page
+
+    page = browser.post(
+        "/upcoming/regular", data={"words": "THAMES WATER", "month": "2026-03"}
+    ).text
+    assert "1 monthly payment paid, £59" in page and "found in your statements" not in page
+    assert "Thames Water" in browser.get("/month?month=2026-04").text
+
+    save(("2026-04-02", "-61.00", "THAMES WATER"))
+    page = browser.get("/month?month=2026-04").text
+    assert "changed from £59.00 to <strong>£61.00" in page and "Nothing left to pay" in page
+
+    stopped = browser.post("/upcoming/stop", data={"recurring_id": "1", "month": "2026-05"}).text
+    assert "April 2026" in stopped  # May was only there for this payment
+    assert "payment paid" not in stopped
+
+
+@pytest.mark.usefixtures("january")
+def test_a_monthly_payment_can_be_typed_in(browser: TestClient) -> None:
+    payment = {"name": "Gym", "amount": "30", "day": "2026-02-01", "category": "Shopping"}
+    assert browser.post("/upcoming", data=payment | {"repeats": "true"}).status_code == 400
+
+    words = {"repeats": "true", "words": "GYM LTD"}
+    assert "Stop repeating Gym" in browser.post("/upcoming", data=payment | words).text

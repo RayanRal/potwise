@@ -20,6 +20,12 @@ from app.investments.progress import (
     set_yearly_goal,
     yearly_goal,
 )
+from app.investments.risk import (
+    RiskSplit,
+    risk_split,
+    risk_targets,
+    set_risk_targets,
+)
 from app.investments.snapshots import Snapshot, delete_snapshot, save_snapshot, snapshots
 
 __all__ = [
@@ -30,6 +36,7 @@ __all__ = [
     "Change",
     "Holding",
     "Point",
+    "RiskSplit",
     "SavedHolding",
     "Snapshot",
     "YearlyGoal",
@@ -40,7 +47,10 @@ __all__ = [
     "explain_change",
     "holdings",
     "progress",
+    "risk_split",
+    "risk_targets",
     "save_snapshot",
+    "set_risk_targets",
     "set_yearly_goal",
     "snapshots",
     "yearly_goal",

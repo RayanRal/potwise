@@ -196,6 +196,24 @@ FROM split_parts p JOIN transactions t ON t.id = p.transaction_id
 LEFT JOIN classifications k ON k.transaction_id = t.id;
 """
 
+# The account is where the payment was last seen, or nothing if it never was.
+_RECURRING_TABLES = """
+CREATE TABLE recurring_payments (
+    id INTEGER PRIMARY KEY,
+    first_date TEXT NOT NULL,
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+    name TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+    words TEXT NOT NULL,
+    account_id INTEGER REFERENCES accounts(id)
+);
+CREATE TABLE risk_targets (
+    risk TEXT PRIMARY KEY,
+    percent INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 100)
+);
+"""
+
 # The table earlier_totals is no longer used.
 # Each entry upgrades the file by one version. Add to the end; never edit a released entry.
 _MIGRATIONS = (
@@ -208,6 +226,7 @@ _MIGRATIONS = (
     _GROWTH_TABLES,
     _BALANCE_COLUMNS,
     _SPLIT_TABLES,
+    _RECURRING_TABLES,
 )
 
 

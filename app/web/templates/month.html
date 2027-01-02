@@ -20,10 +20,12 @@
   <article class="pot series-{{ loop.index0 % 8 }}">
     <div class="glass">
       {% if pot.mark is not none %}<span class="mark" style="bottom: {{ pot.mark }}%"><span>{{ "Limit" if bucket.kind == "spending" else "Goal" }}</span></span>{% endif %}
+      <div class="inside">
       {% if bucket.planned %}<div class="layer planned" style="height: {{ pot.planned_height }}%">{% if pot.planned_height >= 5 %}<span>Still to pay</span><span>{{ bucket.planned | money(report.currency) }}</span>{% endif %}</div>{% endif %}
       {% for layer in pot.layers %}
       <div class="layer" style="height: {{ layer.height }}%" title="{{ layer.name }}: {{ layer.amount | money(report.currency) }}">{% if layer.height >= 5 %}<span>{{ layer.name }}</span><span>{{ layer.amount | money(report.currency) }}</span>{% endif %}</div>
       {% endfor %}
+      </div>
     </div>
     <h3>{{ bucket.name }}</h3>
     <p class="figure">{% if taken_out %}{{ -bucket.amount | money(report.currency) }} <small>taken out</small>{% else %}{{ pot.room | abs | money(report.currency) }} <small>{% if bucket.kind == "spending" %}{{ "left" if pot.room >= 0 else "over" }}{% else %}{{ "still to go" if pot.room > 0 else "above goal" }}{% endif %}</small>{% endif %}</p>
@@ -35,13 +37,23 @@
 {% else %}
 <p class="notice">No salary found up to this month, so shares and room left cannot be worked out. Give your pay a category marked as salary in <a href="/settings">Settings</a>.</p>
 {% endif %}
-{% if payments or can_plan %}
+{% macro stop(item) %}<form method="post" action="/upcoming/stop"><input type="hidden" name="recurring_id" value="{{ item.recurring_id }}"><input type="hidden" name="month" value="{{ month }}"><button class="quiet" aria-label="Stop repeating {{ item.name }}">Stop</button></form>{% endmacro %}
+{% if payments or due or paid or missed or can_plan %}
 <h2 id="upcoming">Still to pay</h2>
-{% if payments %}
+{% if payments or due %}
 <div class="scroll">
 <table>
   <thead><tr><th>Date</th><th>Name</th><th>Category</th><th class="number">Amount</th><th></th></tr></thead>
   <tbody>
+  {% for item in due %}
+  <tr>
+    <td class="date">{{ item.date | day }}</td>
+    <td>{{ item.name }} <span class="tag">{{ "not in statements yet" if item.is_late else "monthly" }}</span></td>
+    <td>{{ item.category }}</td>
+    <td class="number">{{ item.amount | money(report.currency, True) }}</td>
+    <td class="number">{{ stop(item) }}</td>
+  </tr>
+  {% endfor %}
   {% for saved in payments %}
   <tr>
     <td class="date">{{ saved.payment.date | day }}{% if saved.payment.date < today %} <span class="tag">date passed</span>{% endif %}</td>
@@ -54,22 +66,65 @@
   </tbody>
 </table>
 </div>
-<p class="muted">Already taken off what is left, but not in the table below. Remove a payment once it is in your statements, or it will count twice.</p>
+<p class="muted">Already taken off what is left.{% if due %} Monthly payments are ticked off when they show up in your statements.{% endif %}{% if payments %} Remove a single payment once it is in your statements, or it will count twice.{% endif %}</p>
 {% else %}
-<p class="muted">Nothing planned this month.</p>
+<p class="muted">Nothing left to pay this month.</p>
 {% endif %}
+{% for item in missed %}
+<div class="toolbar"><span>{{ item.name }} was expected on {{ item.date | day }} but is not in your statements, so it is not counted.</span> {{ stop(item) }}</div>
+{% endfor %}
 {% if elsewhere %}<p class="muted">In other months: {% for saved in elsewhere %}<a href="/month?month={{ saved.payment.date.strftime("%Y-%m") }}#upcoming">{{ saved.payment.name }}</a> on {{ saved.payment.date | day }}{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+{% for item in paid if item.paid.amount != item.amount %}
+<p>{{ item.name }} changed from {{ item.amount | money(report.currency, True) }} to <strong>{{ item.paid.amount | money(report.currency, True) }}</strong>.</p>
+{% endfor %}
+{% if paid %}
+<details>
+  <summary>{{ paid | length }} monthly payment{{ "s" if paid | length > 1 }} paid, {{ paid | sum("paid.amount") | money(report.currency) }}</summary>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Paid on</th><th>Name</th><th>Category</th><th class="number">Amount</th></tr></thead>
+    <tbody>
+    {% for item in paid %}
+    <tr>
+      <td class="date">{{ item.paid.date | day }}</td>
+      <td><a href="/transactions/{{ item.paid.transaction_id }}?{{ query(back="/month?" ~ query(month=month, one_offs=one_offs)) }}">{{ item.name }}</a></td>
+      <td>{{ item.category }}</td>
+      <td class="number">{{ item.paid.amount | money(report.currency, True) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
+{% if regular %}
+<details>
+  <summary>{{ regular | length }} monthly payment{{ "s" if regular | length > 1 }} found in your statements</summary>
+  <form class="stack" method="post" action="/upcoming/regular">
+    <input type="hidden" name="month" value="{{ month }}">
+    <p class="muted">Tick the ones to expect every month.</p>
+    {% for item in regular %}
+    <label class="line"><input type="checkbox" name="words" value="{{ item.words }}" checked> {{ item.name | shop }} <span class="muted">{{ item.category }}, around day {{ item.day }}</span> {{ item.amount | money(report.currency, True) }}</label>
+    {% endfor %}
+    <button>Add</button>
+  </form>
+</details>
+{% endif %}
+{% if can_plan %}
 <details>
   <summary>Add an upcoming payment</summary>
-  <form class="toolbar" method="post" action="/upcoming">
+  <form class="toolbar upcoming" method="post" action="/upcoming">
     <label>Name <input name="name" required></label>
     <label>Amount <input class="amount" name="amount" inputmode="decimal" maxlength="12" required></label>
     <label>Date <input name="day" type="date" required></label>
     <label for="category">Category</label>
     {{ ui.category_select(categories, "", "category") }}
+    <label><input type="checkbox" name="repeats" value="true"> Every month</label>
+    <label class="words">Words in your statement <input name="words" placeholder="Same as the name"></label>
     <button>Add</button>
   </form>
 </details>
+{% endif %}
 {% endif %}
 {% if finding %}
 <h2>{{ finding.title }}</h2>

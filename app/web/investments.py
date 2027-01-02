@@ -29,7 +29,10 @@ from app.investments import (
     explain_change,
     holdings,
     progress,
+    risk_split,
+    risk_targets,
     save_snapshot,
+    set_risk_targets,
     set_yearly_goal,
     snapshots,
     yearly_goal,
@@ -53,6 +56,7 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
     needed = _needed_buckets(connection, goal)
     changes = _changes(connection, held, saved, {item.id for item in counted})
     latest = saved[0] if saved and points and saved[0].date == points[-1].date else None
+    by_risk = _split(counted, latest, RISKS, lambda holding: holding.risk)
     return render(
         request,
         "investments.html",
@@ -73,8 +77,9 @@ def overview_page(request: Request, connection: Database, everything: bool = Fal
             "chart": line_chart([(point.date, point.total) for point in points]),
             "splits": {
                 "By type": _split(counted, latest, KINDS, lambda holding: holding.kind),
-                "By risk": _split(counted, latest, RISKS, lambda holding: holding.risk),
+                "By risk": by_risk,
             },
+            "risk": risk_split(by_risk, risk_targets(connection)),
         },
     )
 
@@ -110,6 +115,24 @@ def save_yearly(
         tuple(buckets or ()),
     )
     set_yearly_goal(connection, goal)
+    return go("/investments")
+
+
+@router.get("/risk")
+def risk_page(request: Request, connection: Database) -> Response:
+    context = {"risks": RISKS[::-1], "targets": risk_targets(connection)}
+    return render(request, "risk.html", context)
+
+
+@router.post("/risk")
+def save_risk(
+    connection: Database,
+    low: Annotated[str, Form()] = "",
+    medium: Annotated[str, Form()] = "",
+    high: Annotated[str, Form()] = "",
+) -> Response:
+    typed = zip(RISKS, (low, medium, high), strict=True)
+    set_risk_targets(connection, {risk: _percent(text) for risk, text in typed if text.strip()})
     return go("/investments")
 
 
@@ -299,6 +322,13 @@ def _number(text: str) -> Decimal:
     if not number.is_finite():
         raise PotwiseError(f"{text!r} is not a number")
     return number
+
+
+def _percent(text: str) -> int:
+    number = _number(text)
+    if number != int(number):
+        raise PotwiseError(f"{text!r} is not a whole number")
+    return int(number)
 
 
 def _day(text: str) -> date:

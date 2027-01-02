@@ -41,15 +41,30 @@
     <p class="figure">{{ goal.income(latest.total) | money(currency) }}</p>
     <p class="muted">{% if minimum and minimum > 0 %}{{ "%.0f" | format(goal.income(latest.total) / minimum * 100) }}% of the {{ minimum | money(currency) }} a year you {% if needed %}spend on {{ needed | join(" and ") | lower }}{% else %}need{% endif %}. {% endif %}<a href="/investments/yearly">Yearly needs</a></p>
   </article>
-  {% for title, amounts in splits.items() if amounts %}
+  {% for title, amounts in splits.items() if amounts and not (risk and title == "By risk") %}
   <article class="tile">
     <h2>{{ title }}</h2>
     {% for name, amount in amounts.items() %}
     <p>{{ name }}: <strong>{{ amount | money(currency) }}</strong></p>
     {% endfor %}
+    {% if title == "By risk" %}<p class="muted"><a href="/investments/risk">Set a target</a></p>{% endif %}
   </article>
   {% endfor %}
 </section>
+{% if risk %}
+<h2>Risk</h2>
+<p>{% if risk.moves %}Moving {% for move in risk.moves %}<strong>{{ move.amount | money(currency) }}</strong> from {{ move.source | lower }} to {{ move.destination | lower }} risk{{ " and " if not loop.last }}{% endfor %} would reach your target.{% else %}You are close to your target.{% endif %} <a href="/investments/risk">Change the target</a></p>
+<div class="risk">
+  {% for share in risk.shares %}
+  <p>
+    <span>{{ share.risk }}</span>
+    <span class="track"><i style="width: {{ share.percent }}%"></i>{% if share.target %}<b style="left: {{ share.target }}%"></b>{% endif %}</span>
+    <span class="number"><strong>{{ share.percent | round | int }}%</strong> <span class="muted">target {{ share.target }}%</span></span>
+    <span class="number">{{ share.amount | money(currency) }}</span>
+  </p>
+  {% endfor %}
+</div>
+{% endif %}
 {% if chart %}{{ ui.line_chart(chart, "Total over time", currency) }}{% endif %}
 {% endif %}
 {% if changes %}

@@ -146,3 +146,17 @@ def test_yearly_needs_come_from_real_spending(browser: TestClient, save: Save) -
     assert "£1,980 a year" in browser.post("/investments/yearly", data=both).text
     nothing = {"percent": "4", "source": "spending"}
     assert browser.post("/investments/yearly", data=nothing).status_code == 400
+
+
+def test_risk_is_compared_with_a_target(browser: TestClient) -> None:
+    for company, risk in (("Marcus", "Low"), ("Vanguard", "High")):
+        holding = {"company": company, "kind": "Shares", "risk": risk, "currency": "GBP"}
+        browser.post("/investments/holding", data=holding)
+    amounts = {"day": "2026-01-31", "amount_1": "600", "amount_2": "400"}
+    assert "Set a target" in browser.post("/investments/snapshot", data=amounts).text
+
+    page = browser.post("/investments/risk", data={"low": "40", "high": "60"}).text
+
+    assert "<strong>£200</strong> from low to high risk would reach your target" in page
+    assert browser.post("/investments/risk", data={"high": "60"}).status_code == 400
+    assert browser.post("/investments/risk", data={"high": "99.5"}).status_code == 400
